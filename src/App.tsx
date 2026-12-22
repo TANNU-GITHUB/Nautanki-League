@@ -8,10 +8,10 @@ import LandingPage from './pages/LandingPage';
 import LobbyPage from './pages/LobbyPage';
 import LiveGamePage from './pages/LiveGamePage';
 import LiveResultsPage from './pages/LiveResultsPage';
-import type { LiveMessage, Room } from './types/game';
+import type { GameCategory, LiveMessage, Room } from './types/game';
 import {
-  advanceLiveTurnApi, createRoomApi, finishLiveTurnApi, getGuestToken, getRoomApi,
-  joinRoomApi, leaveRoomApi, normalizeRoomCode, replayMatchApi, resetRoomApi,
+  addBotsApi, advanceLiveTurnApi, chooseTurnCategoryApi, createRoomApi, finishLiveTurnApi, getGuestToken, getRoomApi,
+  joinRoomApi, leaveRoomApi, normalizeRoomCode, removeBotApi, replayMatchApi, resetRoomApi,
   sendLiveMessageApi, setCharacterApi, setReadyApi, setRoundCountApi, startMatchApi,
 } from './services/gameApi';
 import { useBackendConnection } from './hooks/useBackendConnection';
@@ -131,13 +131,13 @@ export default function App() {
     if (name.length < 2 || name.length > 18) { setFormError('Use a display name between 2 and 18 characters.'); return; }
     setBusy(true);
     try {
-      const created = await createRoomApi(name, roundCount);
+      const created = await createRoomApi(name, roundCount, 'mix');
       setRoom(created.room);
       setLocalPlayerId(created.playerId);
       setModal(null);
       setDisplayName('Guest Player');
       navigate(`/room/${created.room.code}/lobby`);
-      showToast('Your room is ready. Invite up to 3 friends!');
+      showToast('Your room is ready. Invite friends or add bots!');
     } catch (error) { setFormError(error instanceof Error ? error.message : 'Could not create the room.'); }
     finally { setBusy(false); }
   }
@@ -170,6 +170,14 @@ export default function App() {
       navigate(`/room/${currentRoom.code}/live`);
     } catch (error) { showToast(error instanceof Error ? error.message : 'The game could not start.'); }
   }, [currentRoom, navigate, showToast]);
+
+  const handleChooseCategory = useCallback(async (category: GameCategory, auto = false) => {
+    if (!currentRoom) return;
+    try { const updated = await chooseTurnCategoryApi(currentRoom.code, category, auto); setRoom(updated); }
+    catch (error) {
+      if (error instanceof Error && !error.message.includes('active performer')) showToast(error.message);
+    }
+  }, [currentRoom, showToast]);
 
   const handleSendMessage = useCallback(async (kind: LiveMessage['kind'], text: string) => {
     if (!currentRoom) return;
@@ -260,6 +268,8 @@ export default function App() {
           onToast={showToast}
           onReady={(ready) => void mutateRoom(() => setReadyApi(currentRoom.code, ready))}
           onRoundCount={(count) => void mutateRoom(() => setRoundCountApi(currentRoom.code, count))}
+          onAddBot={() => void mutateRoom(() => addBotsApi(currentRoom.code, 1), 'Bot added to the room!')}
+          onRemoveBot={(playerId) => void mutateRoom(() => removeBotApi(currentRoom.code, playerId))}
           onCharacterChange={(characterId) => void mutateRoom(() => setCharacterApi(currentRoom.code, characterId))}
         />}
         {isReadyForRoute && route.page === 'live' && <LiveGamePage
@@ -267,6 +277,7 @@ export default function App() {
           localPlayerId={localPlayerId ?? ''}
           socket={backendConnection.socketClient}
           onSendMessage={handleSendMessage}
+          onChooseCategory={handleChooseCategory}
           onFinishTurn={handleFinishTurn}
           onAdvanceTurn={handleAdvanceTurn}
           onLeave={() => setConfirm('leave')}
@@ -283,7 +294,7 @@ export default function App() {
 
       {isRoomRoute && !validRoom && !loadingRoom && <div className="not-found-screen"><BrandLogo /><div className="not-found-icon"><Icon name="search" size={30} /></div><span className="eyebrow">ROOM NOT FOUND</span><h1>That room has <span>left the stage.</span></h1><p>This room code may be incorrect, expired, or you may need to join again with the code.</p><div><button className="btn btn--primary" onClick={() => navigate('/')}>Back to home</button><button className="btn btn--quiet" onClick={openJoin}>Join another room</button></div></div>}
 
-      {modal === 'create' && <Modal title="Create your room" description="Invite up to 3 friends. You need at least two real players to start." onClose={() => setModal(null)}><form className="modal-form" onSubmit={handleCreateRoom}><label className="field-label" htmlFor="create-name">Your name</label><input id="create-name" className="field-input" value={displayName} onChange={(event) => setDisplayName(event.target.value)} minLength={2} maxLength={18} autoFocus placeholder="e.g. Alex" /><small className="field-hint">2–18 characters. No account needed.</small><span className="field-label field-label--spaced">How many rounds?</span><div className="segmented-control"><button type="button" className={roundCount === 3 ? 'selected' : ''} onClick={() => setRoundCount(3)}>3 rounds</button><button type="button" className={roundCount === 5 ? 'selected' : ''} onClick={() => setRoundCount(5)}>5 rounds</button></div>{formError && <div className="form-error" role="alert">{formError}</div>}<button className="btn btn--primary btn--large modal-submit" type="submit" disabled={busy}>{busy ? 'Creating…' : 'Create room'} <Icon name="arrow-right" size={16} /></button></form></Modal>}
+      {modal === 'create' && <Modal title="Create your room" description="Play with friends or add bots solo. Each performer picks their act theme on their own turn!" onClose={() => setModal(null)}><form className="modal-form" onSubmit={handleCreateRoom}><label className="field-label" htmlFor="create-name">Your name</label><input id="create-name" className="field-input" value={displayName} onChange={(event) => setDisplayName(event.target.value)} minLength={2} maxLength={18} autoFocus placeholder="e.g. Alex" /><small className="field-hint">2–18 characters. No account needed.</small><span className="field-label field-label--spaced">How many rounds?</span><div className="segmented-control"><button type="button" className={roundCount === 3 ? 'selected' : ''} onClick={() => setRoundCount(3)}>3 rounds</button><button type="button" className={roundCount === 5 ? 'selected' : ''} onClick={() => setRoundCount(5)}>5 rounds</button></div>{formError && <div className="form-error" role="alert">{formError}</div>}<button className="btn btn--primary btn--large modal-submit" type="submit" disabled={busy}>{busy ? 'Creating…' : 'Create room'} <Icon name="arrow-right" size={16} /></button></form></Modal>}
 
       {modal === 'join' && <Modal title="Join a room" description="Enter the six-character code your host shared with you." onClose={() => setModal(null)}><form className="modal-form" onSubmit={handleJoinRoom}><label className="field-label" htmlFor="join-name">Your name</label><input id="join-name" className="field-input" value={joinName} onChange={(event) => setJoinName(event.target.value)} minLength={2} maxLength={18} autoFocus placeholder="e.g. Sam" /><label className="field-label field-label--spaced" htmlFor="join-code">Six-character room code</label><input id="join-code" className="field-input room-code-input" value={joinCode} onChange={(event) => setJoinCode(normalizeRoomCode(event.target.value))} maxLength={6} placeholder="ABC123" autoComplete="off" />{formError && <div className="form-error" role="alert">{formError}</div>}<button className="btn btn--primary btn--large modal-submit" type="submit" disabled={busy}>{busy ? 'Joining…' : 'Join room'} <Icon name="arrow-right" size={16} /></button></form></Modal>}
 

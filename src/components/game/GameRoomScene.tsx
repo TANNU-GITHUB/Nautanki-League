@@ -1,7 +1,7 @@
 import { Component, Suspense, useCallback, useEffect, useState, type ErrorInfo, type ReactNode } from 'react';
 import { Canvas, useThree } from '@react-three/fiber';
 import { Html, OrbitControls, PerspectiveCamera, useProgress } from '@react-three/drei';
-import type { Player } from '../../types/game';
+import type { BotActingScript, Player } from '../../types/game';
 import type { PoseStore } from '../../types/pose';
 import { MAX_ROOM_PLAYERS } from '../../constants/game';
 import FurnitureAsset from './room/FurnitureAsset';
@@ -9,7 +9,7 @@ import SeatedCharacter from './room/SeatedCharacter';
 import RoomEnvironment from './room/RoomEnvironment';
 import { PLAYER_SEATS, ROOM_MODEL_PATHS } from './room/sceneAssets';
 
-type Props = { players: Player[]; performerId?: string; poseStore?: PoseStore };
+type Props = { players: Player[]; performerId?: string; poseStore?: PoseStore; botScript?: BotActingScript | null };
 
 /** The couch from the supplied 3D pack. */
 function Armchair({ x, z, rotation }: { x: number; z: number; rotation: number }) {
@@ -33,7 +33,7 @@ function CameraRig() {
   );
 }
 
-function SceneContents({ players, performerId, poseStore, onReady }: { players: Player[]; performerId?: string; poseStore?: PoseStore; onReady: () => void }) {
+function SceneContents({ players, performerId, poseStore, botScript, onReady }: { players: Player[]; performerId?: string; poseStore?: PoseStore; botScript?: BotActingScript | null; onReady: () => void }) {
   useEffect(() => { onReady(); }, [onReady]);
   return (
     <>
@@ -49,7 +49,7 @@ function SceneContents({ players, performerId, poseStore, onReady }: { players: 
 
       {players.slice(0, MAX_ROOM_PLAYERS).map((player, index) => (
         <SceneErrorBoundary key={player.id} onError={() => undefined}>
-          <SeatedCharacter player={player} seat={PLAYER_SEATS[index]!} isPerforming={player.id === performerId} poseStore={poseStore} />
+          <SeatedCharacter player={player} seat={PLAYER_SEATS[index]!} isPerforming={player.id === performerId} poseStore={poseStore} botScript={player.id === performerId ? botScript : null} />
         </SceneErrorBoundary>
       ))}
     </>
@@ -69,7 +69,7 @@ class SceneErrorBoundary extends Component<{ children: ReactNode; onError: () =>
 }
 
 /** GTA-style 3D living room with visible couches/table and contestants seated facing inward. */
-export default function GameRoomScene({ players, performerId, poseStore }: Props) {
+export default function GameRoomScene({ players, performerId, poseStore, botScript }: Props) {
   const [sceneReady, setSceneReady] = useState(false);
   const [sceneError, setSceneError] = useState('');
   const visiblePlayers = players.slice(0, MAX_ROOM_PLAYERS);
@@ -87,7 +87,7 @@ export default function GameRoomScene({ players, performerId, poseStore }: Props
         <SceneErrorBoundary key={playersKey} onError={handleError}>
           <Canvas shadows dpr={[1, 1.6]} gl={{ antialias: true, alpha: false }}>
             <Suspense fallback={<SceneLoadingLabel />}>
-              <SceneContents players={visiblePlayers} performerId={performerId} poseStore={poseStore} onReady={handleReady} />
+              <SceneContents players={visiblePlayers} performerId={performerId} poseStore={poseStore} botScript={botScript} onReady={handleReady} />
             </Suspense>
           </Canvas>
         </SceneErrorBoundary>

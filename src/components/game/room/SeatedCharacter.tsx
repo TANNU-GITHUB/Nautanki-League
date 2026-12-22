@@ -3,19 +3,20 @@ import { useFrame, useLoader } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
 import { MathUtils, type AnimationClip, type Group, type Object3D } from 'three';
 import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js';
-import type { Player } from '../../../types/game';
+import type { BotActingScript, Player } from '../../../types/game';
 import type { PoseStore } from '../../../types/pose';
 import { aimBone, applyPoseToRig, buildCharacterPoseRig, cloneNeutralPoseFrame, dampPoseFrame } from '../../../pose/poseRetargeter';
+import { sampleBotActingScript } from '../../../pose/botActor';
 import { prepareCharacter } from '../../characters/characterModel';
 import { CHARACTER_MODEL_PATHS, CHARACTER_HEIGHT, SIT_HIP_HEIGHT, SIT_Z, STAND_Z, type PlayerSeat } from './sceneAssets';
 
 type AnimatedFbx = Object3D & { animations?: AnimationClip[] };
-type Props = { player: Player; seat: PlayerSeat; isPerforming: boolean; poseStore?: PoseStore };
+type Props = { player: Player; seat: PlayerSeat; isPerforming: boolean; poseStore?: PoseStore; botScript?: BotActingScript | null };
 
 const POSE_STALE_MS = 1500;
 
-/** Sits on the armchair until the player's turn, then stands up and mimics live MediaPipe poses. */
-export default function SeatedCharacter({ player, seat, isPerforming, poseStore }: Props) {
+/** Sits on the armchair until the player's turn, then stands up and mimics live MediaPipe poses or a looping Grok bot acting script. */
+export default function SeatedCharacter({ player, seat, isPerforming, poseStore, botScript }: Props) {
   const source = useLoader(FBXLoader, CHARACTER_MODEL_PATHS[player.characterId] ?? CHARACTER_MODEL_PATHS['man-beach']!) as AnimatedFbx;
   const root = useRef<Group>(null);
   const label = useRef<Group>(null);
@@ -71,13 +72,23 @@ export default function SeatedCharacter({ player, seat, isPerforming, poseStore 
     group.updateWorldMatrix(true, true);
 
     if (isPerforming && s < 0.72) {
-      const entry = poseStore?.get(player.id);
-      const isFresh = Boolean(entry && entry.frame.active && performance.now() - entry.receivedAt < POSE_STALE_MS);
-      if (isFresh && entry) {
-        dampPoseFrame(smoothedPose.current, entry.frame, 20, dt);
-        poseWeight.current = MathUtils.damp(poseWeight.current, 1, 10, dt);
+      if (player.isDemo && botScript && botScript.beats.length > 0) {
+        const sampled = sampleBotActingScript(botScript, Date.now());
+        if (sampled) {
+          dampPoseFrame(smoothedPose.current, sampled.frame, 18, dt);
+          poseWeight.current = MathUtils.damp(poseWeight.current, 1, 10, dt);
+        } else {
+          poseWeight.current = MathUtils.damp(poseWeight.current, 0, 6, dt);
+        }
       } else {
-        poseWeight.current = MathUtils.damp(poseWeight.current, 0, 6, dt);
+        const entry = poseStore?.get(player.id);
+        const isFresh = Boolean(entry && entry.frame.active && performance.now() - entry.receivedAt < POSE_STALE_MS);
+        if (isFresh && entry) {
+          dampPoseFrame(smoothedPose.current, entry.frame, 20, dt);
+          poseWeight.current = MathUtils.damp(poseWeight.current, 1, 10, dt);
+        } else {
+          poseWeight.current = MathUtils.damp(poseWeight.current, 0, 6, dt);
+        }
       }
 
       const mimicBlend = Math.max(0, 1 - s * 1.38) * poseWeight.current;

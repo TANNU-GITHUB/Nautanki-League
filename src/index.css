@@ -2695,3 +2695,268 @@ button, input, select, textarea {
     min-height: 430px;
   }
 }
+
+/* Private >=50% match chat indicator & Skribbl-style per-turn score breakdown */
+.game-app-shell .live-chat-message.is-private {
+  border-color: rgba(255, 210, 63, .5);
+  border-left: 3px solid var(--mc-gold);
+  background: rgba(52, 42, 16, .62);
+}
+.game-app-shell .live-chat-private-badge {
+  margin-left: auto;
+  padding: 2px 6px;
+  border-radius: 999px;
+  color: var(--mc-navy);
+  background: var(--mc-gold);
+  font-size: 7px;
+  font-style: normal;
+  font-weight: 900;
+  letter-spacing: .5px;
+}
+.game-app-shell .live-chat-message > small.is-private-note {
+  color: var(--mc-gold);
+}
+.live-turn-scores {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 6px;
+  margin-top: 4px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(84, 50, 34, .14);
+}
+.live-turn-score-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: rgba(84, 50, 34, .06);
+  font-size: 11px;
+}
+.live-turn-score-row.is-performer {
+  background: rgba(255, 210, 63, .22);
+}
+.live-turn-score-row b {
+  color: var(--mc-espresso);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.live-turn-score-row span {
+  color: #6b4b38;
+  font-size: 10px;
+  font-weight: 600;
+}
+.live-turn-score-row strong {
+  color: #216e3f;
+  font-variant-numeric: tabular-nums;
+}
+.live-turn-history-scores {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+.live-turn-history-scores span {
+  padding: 2px 7px;
+  border-radius: 999px;
+  color: var(--mc-green);
+  background: rgba(54, 194, 107, .14);
+  font-size: 9px;
+  font-weight: 700;
+}
+
+/* Category picker (Create modal & Lobby) */
+.category-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+.category-picker-grid button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 11px;
+  border: 1.5px solid #dbe4de;
+  border-radius: 12px;
+  color: #415553;
+  background: #f8fbf9;
+  font-size: 12px;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color .15s, background .15s, transform .12s;
+}
+.category-picker-grid button:hover:not(:disabled) {
+  border-color: #70b9ae;
+  transform: translateY(-1px);
+}
+.category-picker-grid button.selected,
+.category-picker-grid button.is-active {
+  border-color: #ff9d3b;
+  color: #2b1d12;
+  background: #fff4d6;
+}
+.category-picker-grid button:disabled {
+  opacity: .58;
+  cursor: not-allowed;
+}
+.category-picker-grid--compact {
+  margin-bottom: 12px;
+  gap: 6px;
+}
+.category-picker-grid--compact button {
+  padding: 7px 9px;
+  font-size: 10.5px;
+  border-color: rgba(168, 188, 207, .26);
+  color: #d7e3ee;
+  background: rgba(18, 23, 40, .72);
+}
+.category-picker-grid--compact button.is-active {
+  border-color: var(--mc-gold);
+  color: var(--mc-navy);
+  background: var(--mc-gold);
+}
+
+/* Lobby bot controls */
+.lobby-add-bot-button {
+  width: 100%;
+  margin-top: 10px;
+  padding: 9px 12px;
+  border: 1.5px dashed rgba(0, 229, 255, .48);
+  border-radius: 12px;
+  color: var(--mc-cyan);
+  background: rgba(0, 229, 255, .08);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .3px;
+  cursor: pointer;
+  transition: background .15s, border-color .15s;
+}
+.lobby-add-bot-button:hover {
+  border-color: var(--mc-cyan);
+  background: rgba(0, 229, 255, .16);
+}
+.compact-bot-remove {
+  width: 22px;
+  height: 22px;
+  flex: 0 0 22px;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(255, 118, 118, .4);
+  border-radius: 7px;
+  color: #ff9c9c;
+  background: rgba(255, 92, 92, .12);
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1;
+  cursor: pointer;
+}
+.compact-bot-remove:hover {
+  color: #fff;
+  background: rgba(255, 92, 92, .45);
+}
+
+/* Skribbl-style letter blanks & bot placeholder */
+.live-word-mask {
+  margin: 10px 0 8px;
+  padding: 10px 12px;
+  border: 1.5px dashed rgba(255, 210, 63, .45);
+  border-radius: 12px;
+  color: var(--mc-gold);
+  background: rgba(18, 23, 40, .82);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 1.2px;
+  line-height: 1.5;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.live-video-placeholder--bot {
+  background: radial-gradient(circle at top, rgba(0, 229, 255, .18), rgba(18, 23, 40, .96));
+}
+
+/* Looping 15-20s bot acting script HUD */
+.live-bot-script-hud {
+  display: grid;
+  gap: 6px;
+  margin: 8px 0 10px;
+  padding: 9px 11px;
+  border: 1px solid rgba(0, 229, 255, .36);
+  border-radius: 12px;
+  background: rgba(0, 229, 255, .08);
+}
+.live-bot-script-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.live-bot-script-top b {
+  color: var(--mc-cyan);
+  font-size: 10.5px;
+  font-weight: 800;
+}
+.live-bot-script-top span {
+  color: var(--mc-gold);
+  font-size: 9.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.live-bot-script-bar {
+  height: 5px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, .12);
+}
+.live-bot-script-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--mc-cyan), var(--mc-gold));
+  transition: width .16s linear;
+}
+.live-bot-director {
+  color: var(--mc-muted);
+  font-size: 9px;
+}
+
+/* Per-turn theme chooser inside active performer's prompt card */
+.game-app-shell .live-prompt-card.is-choosing {
+  border-color: var(--mc-gold);
+  box-shadow: 0 0 0 2px rgba(255, 210, 63, .22), 0 12px 35px rgba(0, 0, 0, .28);
+}
+.turn-category-picker {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 12px 0 10px;
+}
+.turn-category-picker button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 10px 11px;
+  border: 1.5px solid rgba(255, 210, 63, .38);
+  border-radius: 12px;
+  color: var(--mc-white);
+  background: rgba(18, 23, 40, .86);
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform .12s, border-color .15s, background .15s;
+}
+.turn-category-picker button:hover:not(:disabled) {
+  border-color: var(--mc-gold);
+  color: var(--mc-navy);
+  background: var(--mc-gold);
+  transform: translateY(-1px);
+}
+.turn-category-picker button:disabled {
+  opacity: .55;
+  cursor: wait;
+}
