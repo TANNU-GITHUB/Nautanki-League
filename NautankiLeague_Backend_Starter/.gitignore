@@ -1,0 +1,17 @@
+# Dependencies and build outputs
+node_modules/
+**/node_modules/
+**/dist/
+coverage/
+
+# Environment secrets
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+
+# Logs and OS files
+*.log
+.DS_Store
