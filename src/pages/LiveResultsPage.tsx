@@ -33,7 +33,7 @@ export default function LiveResultsPage({ room, localPlayerId, onPlayAgain, onLo
             <span>#{turn.turnNumber}</span>
             <div>
               <b>{turn.performerName}</b>
-              <small>Prompt: {turn.prompt}</small>
+              <small>Word: {turn.prompt}</small>
               {turn.winningGuess ? <small>Winning guess: “{turn.winningGuess}” — {turn.winnerName}</small> : turn.winnerName ? <small>Top guesser: {turn.winnerName} ({turn.matchScore}% match)</small> : null}
               {turn.scores && turn.scores.length > 0 && (
                 <div className="live-turn-history-scores">

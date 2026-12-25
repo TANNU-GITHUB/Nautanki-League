@@ -1,16 +1,21 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import Icon from './Icon';
 
-export default function Modal({ title, description, onClose, children, width = '520px' }: {
+export default function Modal({ title, description, onClose, children, width = '520px', dismissible = true }: {
   title: string;
   description?: string;
-  onClose: () => void;
+  onClose?: () => void;
   children: ReactNode;
   width?: string;
+  dismissible?: boolean;
 }) {
   const panelRef = useRef<HTMLElement | null>(null);
   const onCloseRef = useRef(onClose);
-  onCloseRef.current = onClose;
+  const dismissibleRef = useRef(dismissible);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+    dismissibleRef.current = dismissible;
+  });
 
   useEffect(() => {
     const previouslyFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -25,7 +30,7 @@ export default function Modal({ title, description, onClose, children, width = '
 
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
-        onCloseRef.current();
+        if (dismissibleRef.current) onCloseRef.current?.();
         return;
       }
       if (event.key !== 'Tab' || !panel) return;
@@ -55,14 +60,14 @@ export default function Modal({ title, description, onClose, children, width = '
   }, []);
 
   return (
-    <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+    <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (dismissible && event.target === event.currentTarget) onClose?.(); }}>
       <section ref={panelRef} tabIndex={-1} className="modal-panel" role="dialog" aria-modal="true" aria-labelledby="modal-title" style={{ maxWidth: width }}>
         <div className="modal-heading">
           <div>
             <h2 id="modal-title">{title}</h2>
             {description && <p>{description}</p>}
           </div>
-          <button className="icon-button" type="button" aria-label="Close dialog" onClick={onClose}><Icon name="x" /></button>
+          {dismissible && onClose && <button className="icon-button" type="button" aria-label="Close dialog" onClick={onClose}><Icon name="x" /></button>}
         </div>
         {children}
       </section>

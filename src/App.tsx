@@ -259,7 +259,7 @@ export default function App() {
       {!isRoomRoute && <LandingPage onCreate={openCreate} onJoin={openJoin} connection={backendConnection} />}
 
       {isRoomRoute && loadingRoom && <div className="loading-screen"><span className="loading-orbit" /><b>Opening your game room…</b></div>}
-      {isRoomRoute && validRoom && route && currentRoom && <div className="game-app-shell">
+      {isRoomRoute && validRoom && route && currentRoom && <div className={`game-app-shell ${route.page === 'live' ? 'game-app-shell--live' : ''}`}>
         <RoomHeader code={currentRoom.code} connection={backendConnection} onLeave={() => setConfirm('leave')} onReset={() => setConfirm('reset')} onCopy={() => void handleCopyRoomCode()} />
         {isReadyForRoute && route.page === 'lobby' && <LobbyPage
           room={currentRoom}

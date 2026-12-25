@@ -7,7 +7,7 @@ if (!Number.isInteger(port) || port < 1 || port > 65535) {
 
 const mongoUri =
   process.env.MONGODB_URI?.trim() ??
-  "mongodb://127.0.0.1:27017/NautankiLeague";
+  "mongodb://127.0.0.1:27017/nautankileague";
 
 const grokApiKey = (process.env.GROQ_API_KEY ?? process.env.GROK_API_KEY ?? process.env.XAI_API_KEY)?.trim() ?? "";
 const isGroqKey = grokApiKey.startsWith("gsk_");

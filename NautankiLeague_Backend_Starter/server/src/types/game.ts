@@ -1,7 +1,7 @@
 export type RoomStatus = 'lobby' | 'playing' | 'voting' | 'results' | 'finished';
 export type TurnPhase = 'choosing' | 'acting' | 'reveal';
 
-export type GameCategory = 'mix' | 'bollywood' | 'hollywood' | 'movies' | 'songs' | 'characters' | 'words';
+export type GameCategory = 'mix' | 'bollywood' | 'songs' | 'actor' | 'word';
 
 export type BotActionId =
   | 'idle_ready'

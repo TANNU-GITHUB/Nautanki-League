@@ -1,33 +1,20 @@
 import type { BackendConnection } from '../../hooks/useBackendConnection';
 
-const apiLabels = {
-  checking: 'API checking',
-  connected: 'API connected',
-  degraded: 'API database offline',
-  offline: 'API offline',
-} as const;
-
-const socketLabels = {
-  connecting: 'Socket connecting',
-  connected: 'Socket connected',
-  offline: 'Socket offline',
-} as const;
-
 export default function BackendStatus({ connection }: { connection: BackendConnection }) {
+  const isOnline = connection.api === 'connected' && connection.socket === 'connected';
+  const isChecking = connection.api === 'checking' || connection.socket === 'connecting';
+  const label = isOnline ? 'Online' : isChecking ? 'Connecting' : 'Offline';
+
   return (
     <div
       className="backend-status"
-      aria-label={`${apiLabels[connection.api]}; ${socketLabels[connection.socket]}`}
-      title={`${apiLabels[connection.api]}; ${socketLabels[connection.socket]}`}
+      aria-label={`Server status: ${label}`}
+      title={label}
       role="status"
     >
       <span className="backend-status-item">
-        <i className={`connection-indicator ${connection.api === 'connected' ? 'connection-indicator--online' : ''}`} />
-        API
-      </span>
-      <span className="backend-status-item">
-        <i className={`connection-indicator ${connection.socket === 'connected' ? 'connection-indicator--online' : ''}`} />
-        Socket
+        <i className={`connection-indicator ${isOnline ? 'connection-indicator--online' : ''}`} />
+        {label}
       </span>
     </div>
   );

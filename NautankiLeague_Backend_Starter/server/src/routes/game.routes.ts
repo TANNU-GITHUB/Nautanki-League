@@ -13,7 +13,7 @@ import {
   sanitizeRoomForViewer
 } from "../utils/liveGame.js";
 import { generatePrompt, normalizeGameCategory, type GeneratedPrompt } from "../utils/prompts.js";
-import { cancelBotTurnTimers, scheduleBotTurnActions } from "../utils/botRunner.js";
+import { cancelBotTurnTimers, registerRoomTimer, scheduleBotTurnActions, type SocketEmitter } from "../utils/botRunner.js";
 import { generateBotActingScript } from "../utils/botActingScript.js";
 
 const router = Router();
@@ -23,7 +23,8 @@ const liveAdvanceLocks = new Set<string>();
 const liveChooseLocks = new Set<string>();
 const liveMessagePlayerLocks = new Set<string>();
 const CHOOSING_DURATION_MS = 15_000;
-const BOT_CATEGORIES: GameCategory[] = ["bollywood", "hollywood", "movies", "songs", "characters", "words"];
+const REVEAL_DURATION_MS = 7_000;
+const BOT_CATEGORIES: GameCategory[] = ["bollywood", "songs", "actor", "word"];
 const AVATAR_COLORS = ["#ff8a65", "#4ea9c9", "#9b86d7", "#f2bd58", "#5eae88", "#e17b9f"];
 const CHARACTER_IDS = ["man-beach", "man-casual", "man-hoodie", "man-punk", "woman-casual", "woman-formal", "woman-punk", "woman-soldier"];
 const QUIPS = [
@@ -56,15 +57,20 @@ function newCode(): string {
 }
 function createId(prefix: string): string { return `${prefix}_${randomUUID().replace(/-/g, "").slice(0, 12)}`; }
 function fail(res: Response, status: number, message: string): void { res.status(status).json({ message }); }
-function emitRoom(req: Request, room: Room): void {
-  const io = req.app.get("io") as { to: (roomName: string) => { emit: (event: string, payload: unknown) => void } } | undefined;
+function getIo(req: Request): SocketEmitter {
+  return req.app.get("io") as SocketEmitter;
+}
+function emitRoomIo(io: SocketEmitter, room: Room): void {
   if (!io) return;
   for (const player of room.players) {
+    if (player.isDemo) continue;
     io.to(`player:${player.id}`).emit("room:updated", sanitizeRoomForViewer(room, player.id));
   }
 }
-function emitPrivatePrompt(req: Request, room: Room, promptJson: string): void {
-  const io = req.app.get("io") as { to: (roomName: string) => { emit: (event: string, payload: unknown) => void } } | undefined;
+function emitRoom(req: Request, room: Room): void {
+  emitRoomIo(getIo(req), room);
+}
+function emitPrivatePromptIo(io: SocketEmitter, room: Room, promptJson: string): void {
   const performerId = room.activePlayerIds[room.currentPlayerIndex];
   const performer = room.players.find((player) => player.id === performerId);
   if (!performerId || !promptJson || performer?.isDemo) return;
@@ -76,8 +82,8 @@ function publicActingChallenge(generated?: GeneratedPrompt): Challenge {
     id: "live-guessing",
     title: "Mystery act",
     prompt: "Watch the live performer and guess what they are acting out.",
-    hint: "No speaking the answer. Use the live chat to guess!",
-    category: generated?.categoryLabel ?? "ALL MIX",
+    hint: "",
+    category: generated?.categoryLabel ?? "MIX",
     poseTemplateId: "live-camera",
     durationSeconds: Math.round(LIVE_TURN_DURATION_MS / 1000),
     ...(generated ? { wordMask: generated.wordMask, wordMeta: generated.wordMeta } : {})
@@ -87,7 +93,7 @@ function publicChoosingChallenge(performerName = "Performer"): Challenge {
   return {
     id: "choosing-category",
     title: "Choosing theme",
-    prompt: `${performerName} is choosing this turn’s category…`,
+    prompt: `${performerName} is choosing this turn’s theme…`,
     hint: "Get ready to act or guess!",
     category: "PICKING THEME",
     poseTemplateId: "live-camera",
@@ -95,15 +101,69 @@ function publicChoosingChallenge(performerName = "Performer"): Challenge {
   };
 }
 function randomBotCategory(): GameCategory {
-  return BOT_CATEGORIES[Math.floor(Math.random() * BOT_CATEGORIES.length)] ?? "movies";
+  return BOT_CATEGORIES[Math.floor(Math.random() * BOT_CATEGORIES.length)] ?? "bollywood";
 }
-async function beginActingTurn(
-  req: Request,
-  doc: { save: () => Promise<unknown>; room: Room; privatePrompt?: string | null; usedPrompts?: string[] | null },
+type RoomDocLike = { save: () => Promise<unknown>; room: Room; privatePrompt?: string | null; usedPrompts?: string[] | null };
+async function saveAndBroadcastIo(io: SocketEmitter, doc: { save: () => Promise<unknown>; room: Room }, room: Room): Promise<void> {
+  doc.room = room;
+  await doc.save();
+  emitRoomIo(io, room);
+}
+async function autoChooseMixIo(io: SocketEmitter, code: string, expectedTurn: number): Promise<void> {
+  if (liveChooseLocks.has(code)) return;
+  liveChooseLocks.add(code);
+  try {
+    const doc = await GameRoom.findOne({ code });
+    if (!doc) return;
+    const room = doc.room as Room;
+    if (room.status !== "playing" || room.turnNumber !== expectedTurn || room.turnPhase !== "choosing") return;
+    const activeId = room.activePlayerIds[room.currentPlayerIndex];
+    const performer = room.players.find((item) => item.id === activeId);
+    await beginActingTurnIo(io, doc, room, performer, "mix");
+  } catch (error) {
+    console.warn("[turns] Auto-choose theme failed:", error instanceof Error ? error.message : error);
+  } finally {
+    liveChooseLocks.delete(code);
+  }
+}
+async function autoFinishTurnIo(io: SocketEmitter, code: string, expectedTurn: number): Promise<void> {
+  if (liveTurnLocks.has(code)) return;
+  liveTurnLocks.add(code);
+  try {
+    const doc = await GameRoom.findOne({ code });
+    if (!doc) return;
+    const room = doc.room as Room;
+    if (room.status !== "playing" || room.turnNumber !== expectedTurn || room.turnPhase === "choosing" || room.turnResolvedAt) return;
+    await finishTurnCore(io, doc, room);
+  } catch (error) {
+    console.warn("[turns] Auto-finish turn failed:", error instanceof Error ? error.message : error);
+  } finally {
+    liveTurnLocks.delete(code);
+  }
+}
+async function autoAdvanceTurnIo(io: SocketEmitter, code: string, expectedTurn: number): Promise<void> {
+  if (liveAdvanceLocks.has(code)) return;
+  liveAdvanceLocks.add(code);
+  try {
+    const doc = await GameRoom.findOne({ code });
+    if (!doc) return;
+    const room = doc.room as Room;
+    if (room.status !== "playing" || room.turnNumber !== expectedTurn || !room.turnResolvedAt) return;
+    await advanceTurnCore(io, doc, room);
+  } catch (error) {
+    console.warn("[turns] Auto-advance turn failed:", error instanceof Error ? error.message : error);
+  } finally {
+    liveAdvanceLocks.delete(code);
+  }
+}
+async function beginActingTurnIo(
+  io: SocketEmitter,
+  doc: RoomDocLike,
   baseRoom: Room,
   performer: Player | undefined,
   category: GameCategory
 ): Promise<Room> {
+  cancelBotTurnTimers(baseRoom.code);
   const isBot = Boolean(performer?.isDemo);
   const usedPrompts = Array.isArray(doc.usedPrompts) ? doc.usedPrompts.map(String) : [];
   const generated = await generatePrompt(category, usedPrompts, { easy: isBot });
@@ -125,21 +185,25 @@ async function beginActingTurn(
   };
   doc.privatePrompt = privatePrompt;
   doc.usedPrompts = [...usedPrompts, generated.title];
-  await saveAndBroadcast(req, doc, updated);
-  emitPrivatePrompt(req, updated, privatePrompt);
-  const io = req.app.get("io") as { to: (roomName: string) => { emit: (event: string, payload: unknown) => void } } | undefined;
+  await saveAndBroadcastIo(io, doc, updated);
+  emitPrivatePromptIo(io, updated, privatePrompt);
   scheduleBotTurnActions(io, updated, privatePrompt);
+  registerRoomTimer(
+    updated.code,
+    setTimeout(() => { void autoFinishTurnIo(io, updated.code, updated.turnNumber); }, LIVE_TURN_DURATION_MS + 100)
+  );
   return updated;
 }
-async function startTurnForPerformer(
-  req: Request,
-  doc: { save: () => Promise<unknown>; room: Room; privatePrompt?: string | null; usedPrompts?: string[] | null },
+async function startTurnForPerformerIo(
+  io: SocketEmitter,
+  doc: RoomDocLike,
   baseRoom: Room,
   performer: Player | undefined
 ): Promise<Room> {
+  cancelBotTurnTimers(baseRoom.code);
   // Bots immediately pick a random theme and start an easy act with Groq 3D steps.
   if (performer?.isDemo) {
-    return beginActingTurn(req, doc, baseRoom, performer, randomBotCategory());
+    return beginActingTurnIo(io, doc, baseRoom, performer, randomBotCategory());
   }
   // Human performers choose what act theme they want on each of their own turns.
   const updated: Room = {
@@ -156,7 +220,11 @@ async function startTurnForPerformer(
     botScript: null
   };
   doc.privatePrompt = "";
-  await saveAndBroadcast(req, doc, updated);
+  await saveAndBroadcastIo(io, doc, updated);
+  registerRoomTimer(
+    updated.code,
+    setTimeout(() => { void autoChooseMixIo(io, updated.code, updated.turnNumber); }, CHOOSING_DURATION_MS + 100)
+  );
   return updated;
 }
 function serializePrivatePrompt(generated: GeneratedPrompt): string {
@@ -167,6 +235,7 @@ function serializePrivatePrompt(generated: GeneratedPrompt): string {
     categoryLabel: generated.categoryLabel,
     wordMask: generated.wordMask,
     wordMeta: generated.wordMeta,
+    revealOrder: generated.revealOrder,
     botClue: generated.botClue,
     botWrongGuesses: generated.botWrongGuesses
   });
@@ -468,6 +537,112 @@ router.delete("/api/rooms/:code/players/:playerId", requireGuest, async (req, re
   } catch (error) { next(error); }
 });
 
+async function finishTurnCore(io: SocketEmitter, doc: RoomDocLike, room: Room): Promise<Room> {
+  const privatePrompt = String(doc.privatePrompt ?? "");
+  if (!privatePrompt) throw new Error("The secret prompt is missing. Ask the host to restart the match.");
+  const activeId = room.activePlayerIds[room.currentPlayerIndex];
+  const existingMessages = room.liveMessages ?? [];
+  const unscoredGuesses = existingMessages.filter((message) => message.kind === "guess" && typeof message.matchScore !== "number");
+  let mergedMessages = existingMessages;
+  let fallbackJudgedBy: "gemini" | "local" = "local";
+
+  if (unscoredGuesses.length) {
+    const judged = await scoreLiveGuesses(privatePrompt, unscoredGuesses);
+    fallbackJudgedBy = judged.judgedBy;
+    const scoredMap = new Map(unscoredGuesses.map((guess, index) => [guess.id, Math.max(0, Math.min(100, Math.round(judged.scores[index] ?? 0)))]));
+    mergedMessages = existingMessages.map((message) => {
+      if (!scoredMap.has(message.id)) return message;
+      const matchScore = scoredMap.get(message.id)!;
+      return {
+        ...message,
+        matchScore,
+        judgedBy: judged.judgedBy,
+        ...(isPrivateMatch(matchScore) ? { hiddenFromOthers: true } : {})
+      };
+    });
+  }
+
+  const usedGemini = mergedMessages.some((message) => message.kind === "guess" && message.judgedBy === "gemini")
+    || fallbackJudgedBy === "gemini";
+  const scoring = calculateTurnScoring(room, mergedMessages, activeId ?? "");
+  const winnerMessage = scoring.winnerMessage;
+  const performer = room.players.find((item) => item.id === activeId);
+  const winner = winnerMessage ? room.players.find((item) => item.id === winnerMessage.playerId) : undefined;
+  const target = JSON.parse(privatePrompt) as { title: string; prompt: string };
+  const matchScore = winnerMessage ? Math.max(0, Math.min(100, Math.round(winnerMessage.matchScore ?? 0))) : 0;
+  const scoringGuessers = scoring.scores.filter((entry) => entry.role === "guesser" && entry.points > 0).length;
+  const message = winner
+    ? scoringGuessers > 1
+      ? `${winner.displayName} led with ${matchScore}% match! Points were shared by guess accuracy and speed.`
+      : `${winner.displayName} had the closest guess (${matchScore}% match)!`
+    : existingMessages.some((item) => item.kind === "guess")
+      ? "No guess matched this turn. Better luck next time!"
+      : "No guesses this turn. Better luck next time!";
+
+  const result: LiveTurnResult = {
+    turnNumber: room.turnNumber,
+    prompt: target.title,
+    performerId: activeId ?? "",
+    performerName: performer?.displayName ?? "Performer",
+    winnerId: winner?.id ?? null,
+    winnerName: winner?.displayName ?? null,
+    winningGuess: winnerMessage?.text ?? null,
+    matchScore,
+    judgedBy: usedGemini ? "gemini" : "local",
+    message,
+    completedAt: Date.now(),
+    scores: scoring.scores
+  };
+  const now = Date.now();
+  cancelBotTurnTimers(room.code);
+  const updated: Room = {
+    ...room,
+    turnPhase: "reveal",
+    choosingEndsAt: null,
+    liveMessages: scoring.messages,
+    liveScores: scoring.liveScores,
+    lastTurnResult: result,
+    turnHistory: [...(room.turnHistory ?? []), result],
+    turnResolvedAt: now,
+    turnEndsAt: now + REVEAL_DURATION_MS,
+    botClue: null,
+    botScript: null
+  };
+  doc.privatePrompt = "";
+  await saveAndBroadcastIo(io, doc, updated);
+  registerRoomTimer(
+    room.code,
+    setTimeout(() => { void autoAdvanceTurnIo(io, room.code, updated.turnNumber); }, REVEAL_DURATION_MS + 100)
+  );
+  return updated;
+}
+
+async function advanceTurnCore(io: SocketEmitter, doc: RoomDocLike, room: Room): Promise<Room> {
+  cancelBotTurnTimers(room.code);
+  const nextTurn = room.turnNumber + 1;
+  if (nextTurn > room.totalTurnCount) {
+    const finished: Room = { ...room, status: "results", turnPhase: undefined, choosingEndsAt: null, turnEndsAt: null, turnResolvedAt: null, botClue: null, botScript: null };
+    await saveAndBroadcastIo(io, doc, finished);
+    return finished;
+  }
+  const activePlayerIds = room.activePlayerIds;
+  const nextIndex = (nextTurn - 1) % activePlayerIds.length;
+  const nextPerformer = room.players.find((player) => player.id === activePlayerIds[nextIndex]);
+  const baseRoom: Room = {
+    ...room,
+    status: "playing",
+    turnNumber: nextTurn,
+    currentRound: Math.floor((nextTurn - 1) / activePlayerIds.length) + 1,
+    currentPlayerIndex: nextIndex,
+    liveMessages: [],
+    lastTurnResult: null,
+    turnResolvedAt: null,
+    botClue: null,
+    botScript: null
+  };
+  return startTurnForPerformerIo(io, doc, baseRoom, nextPerformer);
+}
+
 router.post("/api/rooms/:code/start", requireGuest, async (req, res, next) => {
   try {
     const doc = await memberRoom(req, res); if (!doc) return;
@@ -502,7 +677,7 @@ router.post("/api/rooms/:code/start", requireGuest, async (req, res, next) => {
       botScript: null
     };
     doc.usedPrompts = [];
-    const updated = await startTurnForPerformer(req, doc, baseRoom, firstPerformer);
+    const updated = await startTurnForPerformerIo(getIo(req), doc, baseRoom, firstPerformer);
     res.json(sanitizeRoomForViewer(updated, requester));
   } catch (error) { next(error); }
 });
@@ -523,7 +698,7 @@ router.post("/api/rooms/:code/choose-category", requireGuest, async (req, res, n
     if (!isPerformer && !timedOut) return fail(res, 403, "Only the active performer can choose this turn’s category.");
     const performer = room.players.find((item) => item.id === activeId);
     const chosenCategory = normalizeGameCategory(req.body?.gameCategory);
-    const updated = await beginActingTurn(req, doc, room, performer, chosenCategory);
+    const updated = await beginActingTurnIo(getIo(req), doc, room, performer, chosenCategory);
     res.json(sanitizeRoomForViewer(updated, playerId));
   } catch (error) { next(error); }
   finally { liveChooseLocks.delete(code); }
@@ -603,76 +778,7 @@ router.post("/api/rooms/:code/finish-turn", requireGuest, async (req, res, next)
     if (Date.now() < (room.turnEndsAt ?? 0) && !canForceFinish) return fail(res, 409, "The acting timer has not finished yet.");
     const privatePrompt = String(doc.privatePrompt ?? "");
     if (!privatePrompt) return fail(res, 500, "The secret prompt is missing. Ask the host to restart the match.");
-
-    const existingMessages = room.liveMessages ?? [];
-    const unscoredGuesses = existingMessages.filter((message) => message.kind === "guess" && typeof message.matchScore !== "number");
-    let mergedMessages = existingMessages;
-    let fallbackJudgedBy: "gemini" | "local" = "local";
-
-    if (unscoredGuesses.length) {
-      const judged = await scoreLiveGuesses(privatePrompt, unscoredGuesses);
-      fallbackJudgedBy = judged.judgedBy;
-      const scoredMap = new Map(unscoredGuesses.map((guess, index) => [guess.id, Math.max(0, Math.min(100, Math.round(judged.scores[index] ?? 0)))]));
-      mergedMessages = existingMessages.map((message) => {
-        if (!scoredMap.has(message.id)) return message;
-        const matchScore = scoredMap.get(message.id)!;
-        return {
-          ...message,
-          matchScore,
-          judgedBy: judged.judgedBy,
-          ...(isPrivateMatch(matchScore) ? { hiddenFromOthers: true } : {})
-        };
-      });
-    }
-
-    const usedGemini = mergedMessages.some((message) => message.kind === "guess" && message.judgedBy === "gemini")
-      || fallbackJudgedBy === "gemini";
-    const scoring = calculateTurnScoring(room, mergedMessages, activeId ?? "");
-    const winnerMessage = scoring.winnerMessage;
-    const performer = room.players.find((item) => item.id === activeId);
-    const winner = winnerMessage ? room.players.find((item) => item.id === winnerMessage.playerId) : undefined;
-    const target = JSON.parse(privatePrompt) as { title: string; prompt: string };
-    const matchScore = winnerMessage ? Math.max(0, Math.min(100, Math.round(winnerMessage.matchScore ?? 0))) : 0;
-    const scoringGuessers = scoring.scores.filter((entry) => entry.role === "guesser" && entry.points > 0).length;
-    const message = winner
-      ? scoringGuessers > 1
-        ? `${winner.displayName} led with ${matchScore}% match! Points were shared by guess accuracy and speed.`
-        : `${winner.displayName} had the closest guess (${matchScore}% match)!`
-      : existingMessages.some((item) => item.kind === "guess")
-        ? "No guess matched this turn. Better luck next time!"
-        : "No guesses this turn. Better luck next time!";
-
-    const result: LiveTurnResult = {
-      turnNumber: room.turnNumber,
-      prompt: target.title,
-      performerId: activeId ?? "",
-      performerName: performer?.displayName ?? "Performer",
-      winnerId: winner?.id ?? null,
-      winnerName: winner?.displayName ?? null,
-      winningGuess: winnerMessage?.text ?? null,
-      matchScore,
-      judgedBy: usedGemini ? "gemini" : "local",
-      message,
-      completedAt: Date.now(),
-      scores: scoring.scores
-    };
-    const now = Date.now();
-    cancelBotTurnTimers(code);
-    const updated: Room = {
-      ...room,
-      turnPhase: "reveal",
-      choosingEndsAt: null,
-      liveMessages: scoring.messages,
-      liveScores: scoring.liveScores,
-      lastTurnResult: result,
-      turnHistory: [...(room.turnHistory ?? []), result],
-      turnResolvedAt: now,
-      turnEndsAt: now + 7_000,
-      botClue: null,
-      botScript: null
-    };
-    doc.privatePrompt = "";
-    await saveAndBroadcast(req, doc, updated);
+    const updated = await finishTurnCore(getIo(req), doc, room);
     res.json(sanitizeRoomForViewer(updated, playerId));
   } catch (error) { next(error); }
   finally { liveTurnLocks.delete(code); }
@@ -690,28 +796,7 @@ router.post("/api/rooms/:code/advance-turn", requireGuest, async (req, res, next
     if (expectedTurn !== room.turnNumber) return res.json(sanitizeRoomForViewer(room, playerId));
     if (!room.turnResolvedAt) return fail(res, 409, "Finish the current turn before advancing.");
     if (Date.now() < (room.turnEndsAt ?? 0)) return fail(res, 409, "The result reveal is still in progress.");
-    cancelBotTurnTimers(code);
-    const nextTurn = room.turnNumber + 1;
-    if (nextTurn > room.totalTurnCount) {
-      const finished: Room = { ...room, status: "results", turnPhase: undefined, choosingEndsAt: null, turnEndsAt: null, turnResolvedAt: null, botClue: null, botScript: null };
-      await saveAndBroadcast(req, doc, finished); res.json(sanitizeRoomForViewer(finished, playerId)); return;
-    }
-    const activePlayerIds = room.activePlayerIds;
-    const nextIndex = (nextTurn - 1) % activePlayerIds.length;
-    const nextPerformer = room.players.find((player) => player.id === activePlayerIds[nextIndex]);
-    const baseRoom: Room = {
-      ...room,
-      status: "playing",
-      turnNumber: nextTurn,
-      currentRound: Math.floor((nextTurn - 1) / activePlayerIds.length) + 1,
-      currentPlayerIndex: nextIndex,
-      liveMessages: [],
-      lastTurnResult: null,
-      turnResolvedAt: null,
-      botClue: null,
-      botScript: null
-    };
-    const updated = await startTurnForPerformer(req, doc, baseRoom, nextPerformer);
+    const updated = await advanceTurnCore(getIo(req), doc, room);
     res.json(sanitizeRoomForViewer(updated, playerId));
   } catch (error) { next(error); }
   finally { liveAdvanceLocks.delete(code); }
@@ -859,7 +944,7 @@ router.post("/api/rooms/:code/replay", requireGuest, async (req, res, next) => {
       botScript: null
     };
     doc.usedPrompts = [];
-    const updated = await startTurnForPerformer(req, doc, baseRoom, firstPerformer);
+    const updated = await startTurnForPerformerIo(getIo(req), doc, baseRoom, firstPerformer);
     res.json(sanitizeRoomForViewer(updated, requester));
   } catch (error) { next(error); }
 });

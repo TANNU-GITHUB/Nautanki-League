@@ -1,10 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { GameRoom } from "../models/GameRoom.js";
 import type { LiveMessage, Room } from "../types/game.js";
-import { isPrivateMatch, localPromptMatch, normalizedWords, sanitizeRoomForViewer } from "./liveGame.js";
+import { isPrivateMatch, LIVE_TURN_DURATION_MS, localPromptMatch, normalizedWords, sanitizeRoomForViewer } from "./liveGame.js";
 import { buildWordMask, sanitizeBotClue } from "./prompts.js";
 
-type SocketEmitter = { to: (roomName: string) => { emit: (event: string, payload: unknown) => void } } | undefined;
+export type SocketEmitter = { to: (roomName: string) => { emit: (event: string, payload: unknown) => void } } | undefined;
 
 const activeRoomTimers = new Map<string, NodeJS.Timeout[]>();
 
@@ -15,7 +15,7 @@ export function cancelBotTurnTimers(roomCode: string): void {
   activeRoomTimers.delete(roomCode);
 }
 
-function registerTimer(roomCode: string, timer: NodeJS.Timeout): void {
+export function registerRoomTimer(roomCode: string, timer: NodeJS.Timeout): void {
   const existing = activeRoomTimers.get(roomCode) ?? [];
   existing.push(timer);
   activeRoomTimers.set(roomCode, existing);
@@ -94,7 +94,7 @@ async function submitBotGuess(io: SocketEmitter, roomCode: string, expectedTurn:
   }
 }
 
-async function revealBotClueStep(io: SocketEmitter, roomCode: string, expectedTurn: number, maskLevel: number): Promise<void> {
+async function revealNextLetterStep(io: SocketEmitter, roomCode: string, expectedTurn: number, revealCount: number): Promise<void> {
   try {
     const doc = await GameRoom.findOne({ code: roomCode }).lean();
     if (!doc) return;
@@ -102,13 +102,23 @@ async function revealBotClueStep(io: SocketEmitter, roomCode: string, expectedTu
     if (room.status !== "playing" || room.turnNumber !== expectedTurn || room.turnResolvedAt || !room.turnEndsAt || Date.now() >= room.turnEndsAt) return;
     const privatePrompt = String(doc.privatePrompt ?? "");
     if (!privatePrompt) return;
-    const parsed = JSON.parse(privatePrompt) as { title: string; prompt: string; hint: string; botClue?: string };
-    const nextMask = buildWordMask(parsed.title, maskLevel);
-    const nextClue = {
-      text: parsed.botClue || sanitizeBotClue(parsed.prompt, parsed.title),
-      ...(maskLevel >= 1 ? { hint: sanitizeBotClue(parsed.hint, parsed.title) } : {}),
-      maskLevel
+    const parsed = JSON.parse(privatePrompt) as { title: string; prompt: string; hint: string; botClue?: string; revealOrder?: number[] };
+    const nextMask = buildWordMask(parsed.title, revealCount, parsed.revealOrder);
+    const performerId = room.activePlayerIds[room.currentPlayerIndex];
+    const performer = room.players.find((player) => player.id === performerId);
+
+    const revealedHint = revealCount >= 1 ? sanitizeBotClue(parsed.hint, parsed.title) : "";
+    const updateSet: Record<string, unknown> = {
+      "room.challenge.wordMask": nextMask,
+      ...(revealedHint ? { "room.challenge.hint": revealedHint } : {})
     };
+    if (performer?.isDemo) {
+      updateSet["room.botClue"] = {
+        text: parsed.botClue || sanitizeBotClue(parsed.prompt, parsed.title),
+        ...(revealedHint ? { hint: revealedHint } : {}),
+        maskLevel: revealCount
+      };
+    }
 
     const saved = await GameRoom.updateOne(
       {
@@ -118,24 +128,18 @@ async function revealBotClueStep(io: SocketEmitter, roomCode: string, expectedTu
         "room.turnResolvedAt": null,
         "room.turnEndsAt": { $gt: Date.now() }
       },
-      {
-        $set: {
-          "room.challenge.wordMask": nextMask,
-          "room.botClue": nextClue
-        }
-      }
+      { $set: updateSet }
     );
     if (saved.modifiedCount !== 1) return;
 
     const latest = await GameRoom.findById(doc._id).lean();
     if (latest) emitSanitizedRoom(io, latest.room as Room);
   } catch (error) {
-    console.warn("[bots] Failed to reveal bot clue step:", error instanceof Error ? error.message : error);
+    console.warn("[turns] Failed to reveal letter step:", error instanceof Error ? error.message : error);
   }
 }
 
 export function scheduleBotTurnActions(io: SocketEmitter, room: Room, promptJson: string): void {
-  cancelBotTurnTimers(room.code);
   if (room.status !== "playing" || room.turnResolvedAt) return;
 
   let parsed: { title: string; prompt: string; hint: string; botWrongGuesses?: string[] };
@@ -146,14 +150,16 @@ export function scheduleBotTurnActions(io: SocketEmitter, room: Room, promptJson
   }
 
   const performerId = room.activePlayerIds[room.currentPlayerIndex];
-  const performer = room.players.find((player) => player.id === performerId);
   const wrongGuesses = parsed.botWrongGuesses?.length ? parsed.botWrongGuesses : ["wild guess", "something dramatic", "funny movie"];
   const usedTexts = new Set<string>();
 
-  // If a bot is performing, schedule easy progressive Skribbl-style letter & hint reveals earlier.
-  if (performer?.isDemo) {
-    registerTimer(room.code, setTimeout(() => { void revealBotClueStep(io, room.code, room.turnNumber, 1); }, 10_000));
-    registerTimer(room.code, setTimeout(() => { void revealBotClueStep(io, room.code, room.turnNumber, 2); }, 22_000));
+  // Reveal 1 new letter every 15 seconds for every performer (human and bot).
+  const LETTER_REVEAL_INTERVAL_MS = 15_000;
+  let revealCount = 1;
+  for (let delay = LETTER_REVEAL_INTERVAL_MS; delay < LIVE_TURN_DURATION_MS; delay += LETTER_REVEAL_INTERVAL_MS) {
+    const countForStep = revealCount;
+    registerRoomTimer(room.code, setTimeout(() => { void revealNextLetterStep(io, room.code, room.turnNumber, countForStep); }, delay));
+    revealCount += 1;
   }
 
   // Every bot that is NOT performing submits 1-2 timed guesses.
@@ -163,13 +169,13 @@ export function scheduleBotTurnActions(io: SocketEmitter, room: Room, promptJson
     const firstGuess = firstGuessPool[Math.floor(Math.random() * firstGuessPool.length)] ?? wrongGuesses[index % wrongGuesses.length]!;
     usedTexts.add(firstGuess.toLowerCase());
     const firstDelay = 6_000 + index * 2_800 + Math.floor(Math.random() * 4_500);
-    registerTimer(room.code, setTimeout(() => { void submitBotGuess(io, room.code, room.turnNumber, bot.id, firstGuess); }, firstDelay));
+    registerRoomTimer(room.code, setTimeout(() => { void submitBotGuess(io, room.code, room.turnNumber, bot.id, firstGuess); }, firstDelay));
 
     if (Math.random() < 0.78) {
       const secondGuess = pickBotWarmGuess(parsed.title, wrongGuesses, usedTexts, index);
       usedTexts.add(secondGuess.toLowerCase());
       const secondDelay = 19_000 + index * 3_200 + Math.floor(Math.random() * 6_500);
-      registerTimer(room.code, setTimeout(() => { void submitBotGuess(io, room.code, room.turnNumber, bot.id, secondGuess); }, secondDelay));
+      registerRoomTimer(room.code, setTimeout(() => { void submitBotGuess(io, room.code, room.turnNumber, bot.id, secondGuess); }, secondDelay));
     }
   });
 }
