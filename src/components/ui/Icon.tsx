@@ -1,6 +1,6 @@
 import type { ReactNode, SVGProps } from 'react';
 
-type IconName = 'sparkles' | 'users' | 'camera' | 'arrow-right' | 'copy' | 'check' | 'x' | 'shield' | 'play' | 'trophy' | 'clock' | 'chevron-down' | 'zap' | 'lock' | 'video' | 'star' | 'home' | 'refresh' | 'door' | 'volume' | 'monitor' | 'party' | 'info' | 'search' | 'video-off' | 'mic' | 'mic-off' | 'send' | 'shield-check';
+type IconName = 'sparkles' | 'users' | 'camera' | 'arrow-right' | 'copy' | 'check' | 'x' | 'shield' | 'play' | 'trophy' | 'clock' | 'chevron-down' | 'zap' | 'lock' | 'video' | 'star' | 'home' | 'refresh' | 'door' | 'volume' | 'monitor' | 'party' | 'info' | 'search' | 'video-off' | 'mic' | 'mic-off' | 'send' | 'shield-check' | 'sun' | 'moon';
 
 const paths: Record<IconName, ReactNode> = {
   sparkles: <><path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z"/><path d="m19 14 .9 2.6L22.5 17.5l-2.6.9L19 21l-.9-2.6-2.6-.9 2.6-.9L19 14Z"/><path d="m5 2 .7 2.3L8 5l-2.3.7L5 8l-.7-2.3L2 5l2.3-.7L5 2Z"/></>,
@@ -32,6 +32,8 @@ const paths: Record<IconName, ReactNode> = {
   'mic-off': <><path d="m3 3 18 18"/><path d="M9 9v2a3 3 0 0 0 5.1 2.1M15 9V5a3 3 0 0 0-5.8-1"/><path d="M5 10a7 7 0 0 0 12 5M12 17v5m-4 0h8"/></>,
   send: <><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></>,
   'shield-check': <><path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Z"/><path d="m9 12 2 2 4-4"/></>,
+  sun: <><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></>,
+  moon: <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z"/>,
 };
 
 export default function Icon({ name, size = 18, strokeWidth = 1.8, ...props }: SVGProps<SVGSVGElement> & { name: IconName; size?: number; strokeWidth?: number }) {

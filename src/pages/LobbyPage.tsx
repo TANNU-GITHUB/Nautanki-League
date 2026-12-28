@@ -62,7 +62,7 @@ export default function LobbyPage({
   return (
     <div className="game-lobby page-wrap">
       <div className="lobby-topline-new">
-        <div><span className="lobby-breadcrumb">PLAY / <b>LOBBY</b></span><h1>{isInProgress ? 'The game is on.' : 'Your crew is here.'}</h1><p>{isInProgress ? 'Jump back into the current round.' : 'Pick your little avatar. Get everyone ready. Then let the chaos happen.'}</p></div>
+        <div><span className="lobby-breadcrumb">PLAY / <b>LOBBY</b></span><h1>{isInProgress ? 'Match in progress' : 'Game Lobby'}</h1><p>{isInProgress ? 'Jump back into the live match.' : 'Choose your character and get ready.'}</p></div>
         <div className={`lobby-state-pill ${isInProgress ? 'is-live' : ''}`}><i />{isInProgress ? 'MATCH LIVE' : 'WAITING FOR PLAYERS'}</div>
       </div>
 
@@ -81,18 +81,17 @@ export default function LobbyPage({
                     selected={player.id === localPlayerId}
                     onClick={player.id === localPlayerId ? () => triggerAction('wave') : undefined}
                   />
-                  <div className="stage-player-name"><b>{player.displayName}{player.id === localPlayerId ? ' (you)' : ''}</b><span>{player.isDemo ? 'BOT FRIEND' : player.isHost ? 'HOST' : 'PLAYER'}</span></div>
+                  <div className="stage-player-name"><b>{player.displayName}{player.id === localPlayerId ? ' (you)' : ''}</b><span>{player.isDemo ? 'BOT' : player.isHost ? 'HOST' : 'PLAYER'}</span></div>
                   <span className={`stage-player-status ${player.isReady && player.isConnected ? 'is-ready' : ''}`}>{!player.isConnected ? 'OFFLINE' : player.isReady ? 'READY' : 'NOT READY'}</span>
                 </div>
               ))}
-              {visiblePlayers.length < 2 && <div className="stage-empty-message"><span>＋</span><b>Invite friends or add a bot</b><small>Share the room code or tap Add Bot in the sidebar.</small></div>}
+              {visiblePlayers.length < 2 && <div className="stage-empty-message"><span>＋</span><b>Invite friends or add a bot</b><small>Share the room code or add a bot to play.</small></div>}
             </div>
             <div className="stage-ground" /><div className="stage-ground-front" />
-            <div className="stage-bottom-caption"><span>✳</span> {localPlayer?.displayName ?? 'Player'}, tap your character to wave hello.</div>
           </div>
 
           <div className="character-customizer character-customizer--3d">
-            <div className="customizer-heading"><div><span>PLAYER SETUP / 3D AVATAR</span><b>Choose your character</b></div><small>Pick one of the 8 supplied 3D models · Build v3</small></div>
+            <div className="customizer-heading"><div><span>AVATAR</span><b>Choose your character</b></div></div>
             <div className="character-picker-gallery-area">
               <div className="character-picker-instruction">
                 <span>SELECT YOUR CONTESTANT</span>
@@ -110,27 +109,26 @@ export default function LobbyPage({
         <aside className="lobby-side-column">
           <section className="lobby-invite-card">
             <span className="lobby-card-label">ROOM CODE</span><div className="invite-code-line"><strong>{room.code}</strong><button onClick={() => void copyCode()} aria-label="Copy room code"><Icon name={inviteCopied ? 'check' : 'copy'} size={16} /></button></div>
-            <p>Send this code to your friends. They can join from any device.</p><button className="invite-share-button" onClick={() => void copyCode()}>{inviteCopied ? 'Copied!' : 'Copy invite code'} <span>↗</span></button>
+            <p>Share this code with friends to join.</p><button className="invite-share-button" onClick={() => void copyCode()}>{inviteCopied ? 'Copied!' : 'Copy invite code'} <span>↗</span></button>
           </section>
 
           <section className="lobby-side-card lineup-card">
-            <div className="side-card-heading"><div><span>THE CREW</span><b>Players <i>{visiblePlayers.length}/{MAX_ROOM_PLAYERS}</i></b></div><strong>{totalReadyCount}/{visiblePlayers.length} ready</strong></div>
-            <div className="compact-player-list">{visiblePlayers.map((player) => <div className="compact-player" key={player.id}><span className="compact-player-dot" style={{ background: player.avatarColor }} /><div><b>{player.displayName}{player.id === localPlayerId ? ' · you' : ''}</b><small>{player.isDemo ? 'AI Bot' : player.isHost ? 'Host' : 'Guest player'}</small></div><span className={`compact-ready ${player.isReady && player.isConnected ? 'is-ready' : ''}`}>{!player.isConnected ? 'OFF' : player.isReady ? 'READY' : 'WAITING'}</span>{player.id === localPlayerId && !isInProgress && <button className="compact-ready-button" onClick={() => handlePlayerControl(player)}>{player.isReady ? 'Undo' : 'Ready'}</button>}{player.isDemo && isHost && !isInProgress && <button className="compact-bot-remove" onClick={() => onRemoveBot(player.id)} aria-label={`Remove ${player.displayName}`}>×</button>}</div>)}</div>
+            <div className="side-card-heading"><div><span>PLAYERS</span><b>Crew <i>{visiblePlayers.length}/{MAX_ROOM_PLAYERS}</i></b></div><strong>{totalReadyCount}/{visiblePlayers.length} ready</strong></div>
+            <div className="compact-player-list">{visiblePlayers.map((player) => <div className="compact-player" key={player.id}><span className="compact-player-dot" style={{ background: player.avatarColor }} /><div><b>{player.displayName}{player.id === localPlayerId ? ' · you' : ''}</b><small>{player.isDemo ? 'Bot' : player.isHost ? 'Host' : 'Player'}</small></div><span className={`compact-ready ${player.isReady && player.isConnected ? 'is-ready' : ''}`}>{!player.isConnected ? 'OFF' : player.isReady ? 'READY' : 'WAITING'}</span>{player.id === localPlayerId && !isInProgress && <button className="compact-ready-button" onClick={() => handlePlayerControl(player)}>{player.isReady ? 'Undo' : 'Ready'}</button>}{player.isDemo && isHost && !isInProgress && <button className="compact-bot-remove" onClick={() => onRemoveBot(player.id)} aria-label={`Remove ${player.displayName}`}>×</button>}</div>)}</div>
             {canAddBot && <button type="button" className="lobby-add-bot-button" onClick={onAddBot}>+ Add bot player</button>}
-            {!isInProgress && <p className="lobby-player-rule">1–4 real players · add bots anytime to play solo or fill seats</p>}
+            {!isInProgress && <p className="lobby-player-rule">Up to {MAX_ROOM_PLAYERS} players per room</p>}
           </section>
 
           <section className="lobby-side-card settings-card-new">
-            <div className="side-card-heading"><div><span>GAME SETTINGS</span><b>{isInProgress ? 'In progress' : 'Set the pace'}</b></div><span className="host-only-tag">HOST</span></div>
+            <div className="side-card-heading"><div><span>GAME SETTINGS</span><b>{isInProgress ? 'In progress' : 'Match setup'}</b></div><span className="host-only-tag">HOST</span></div>
             <div className="round-picker-label">NUMBER OF ROUNDS</div><div className="round-picker-new"><button disabled={!isHost || isInProgress} className={room.roundCount === 3 ? 'is-active' : ''} onClick={() => onRoundCount(3)}>3 rounds</button><button disabled={!isHost || isInProgress} className={room.roundCount === 5 ? 'is-active' : ''} onClick={() => onRoundCount(5)}>5 rounds</button></div>
             <div className="settings-summary-new"><span>Theme</span><b>Chosen each turn</b></div>
-            <div className="settings-summary-new"><span>Game mode</span><b>Charades + Skribbl <i /></b></div>
+            <div className="settings-summary-new"><span>Mode</span><b>Dumb Charades <i /></b></div>
           </section>
 
-          <section className="lobby-start-card"><div className="start-card-top"><span>✦ READY TO PLAY?</span><b>{totalReadyCount} READY</b></div><h2>{isInProgress ? 'Your live stage is waiting.' : 'Let the silliness begin.'}</h2><p>{isInProgress ? 'Return to your live stage.' : canStart ? 'Ready! Each player picks their act theme on their own turn.' : `Need at least 2 players ready (invite friends or add a bot). ${totalReadyCount} ready right now.`}</p><button className="start-game-button" disabled={!canStart} onClick={onStart}>{isInProgress ? 'Resume game' : 'Start the game'} <span>↗</span></button>{!isHost && <small>Only the host can start the game.</small>}</section>
+          <section className="lobby-start-card"><div className="start-card-top"><span>✦ START</span><b>{totalReadyCount} READY</b></div><h2>{isInProgress ? 'Match in progress' : 'Ready to play?'}</h2><p>{isInProgress ? 'Return to the live match.' : canStart ? 'All players are ready.' : `Need at least 2 players ready (${totalReadyCount} ready).`}</p><button className="start-game-button" disabled={!canStart} onClick={onStart}>{isInProgress ? 'Resume game' : 'Start the game'} <span>↗</span></button>{!isHost && <small>Only the host can start the game.</small>}</section>
         </aside>
       </div>
-      <div className="lobby-footer-new"><span>✳</span> Invite friends or play solo with bots. Dumb Charades + Skribbl clues combined!</div>
     </div>
   );
 }

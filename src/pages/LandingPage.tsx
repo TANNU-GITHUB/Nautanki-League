@@ -1,15 +1,23 @@
+import BrandLogo from '../components/layout/BrandLogo';
 import BackendStatus from '../components/ui/BackendStatus';
 import Icon from '../components/ui/Icon';
+import ThemeToggle from '../components/ui/ThemeToggle';
 import type { BackendConnection } from '../hooks/useBackendConnection';
+import type { ThemeMode } from '../hooks/useTheme';
 
-export default function LandingPage({ onCreate, onJoin, connection }: {
+export default function LandingPage({ onCreate, onJoin, connection, theme, onToggleTheme }: {
   onCreate: () => void;
   onJoin: () => void;
   connection: BackendConnection;
+  theme: ThemeMode;
+  onToggleTheme: () => void;
 }) {
   return (
     <div className="storybook-title-screen nautanki-title-screen">
       <main className="nautanki-stage" aria-label="Nautanki League game menu">
+        <BrandLogo compact className="nautanki-brand-corner" />
+        <ThemeToggle theme={theme} onToggle={onToggleTheme} className="theme-toggle--landing" />
+
         <section className="nautanki-marquee" aria-labelledby="game-title">
           <h1 id="game-title">
             <span>NAUTANKI</span>

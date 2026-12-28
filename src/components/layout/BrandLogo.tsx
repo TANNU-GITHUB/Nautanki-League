@@ -1,9 +1,9 @@
-import Icon from '../ui/Icon';
-
-export default function BrandLogo({ compact = false }: { compact?: boolean }) {
+export default function BrandLogo({ compact = false, className = '' }: { compact?: boolean; className?: string }) {
   return (
-    <a className={`brand ${compact ? 'brand--compact' : ''}`} href="/" aria-label="Nautanki League home">
-      <span className="brand-mark"><Icon name="sparkles" size={18} /></span>
+    <a className={`brand ${compact ? 'brand--compact' : ''} ${className}`.trim()} href="/" aria-label="Nautanki League home">
+      <span className="brand-mark brand-mark--logo">
+        <img className="brand-logo-img" src="/assets/nautanki-logo.png" alt="" />
+      </span>
       <span>Nautanki <span>League</span></span>
     </a>
   );

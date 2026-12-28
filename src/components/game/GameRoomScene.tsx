@@ -58,7 +58,7 @@ function SceneContents({ players, performerId, poseStore, botScript, onReady }: 
 
 function SceneLoadingLabel() {
   const { progress } = useProgress();
-  return <Html center><div className="game-room-loading-label">Loading room and characters… {Math.round(progress)}%</div></Html>;
+  return <Html center><div className="game-room-loading-label">Loading room… {Math.round(progress)}%</div></Html>;
 }
 
 class SceneErrorBoundary extends Component<{ children: ReactNode; onError: () => void }, { hasError: boolean }> {
@@ -77,7 +77,7 @@ export default function GameRoomScene({ players, performerId, poseStore, botScri
   const handleReady = useCallback(() => setSceneReady(true), []);
   const handleError = () => {
     setSceneReady(false);
-    setSceneError('The 3D scene could not load. Check that the /models files are present.');
+    setSceneError('Could not load the 3D room.');
   };
 
 

@@ -15,6 +15,7 @@ import {
   sendLiveMessageApi, setCharacterApi, setReadyApi, setRoundCountApi, startMatchApi,
 } from './services/gameApi';
 import { useBackendConnection } from './hooks/useBackendConnection';
+import { useTheme } from './hooks/useTheme';
 
 type RoomRoute = { code: string; page: 'lobby' | 'live' | 'results' };
 type ModalName = 'create' | 'join' | null;
@@ -26,6 +27,7 @@ function parseRoomRoute(path: string): RoomRoute | null {
 }
 
 export default function App() {
+  const { theme, toggleTheme } = useTheme();
   const backendConnection = useBackendConnection();
   const [path, setPath] = useState(window.location.pathname);
   const [room, setRoom] = useState<Room | null>(null);
@@ -137,7 +139,7 @@ export default function App() {
       setModal(null);
       setDisplayName('Guest Player');
       navigate(`/room/${created.room.code}/lobby`);
-      showToast('Your room is ready. Invite friends or add bots!');
+      showToast('Room created!');
     } catch (error) { setFormError(error instanceof Error ? error.message : 'Could not create the room.'); }
     finally { setBusy(false); }
   }
@@ -256,11 +258,11 @@ export default function App() {
 
   return (
     <>
-      {!isRoomRoute && <LandingPage onCreate={openCreate} onJoin={openJoin} connection={backendConnection} />}
+      {!isRoomRoute && <LandingPage onCreate={openCreate} onJoin={openJoin} connection={backendConnection} theme={theme} onToggleTheme={toggleTheme} />}
 
       {isRoomRoute && loadingRoom && <div className="loading-screen"><span className="loading-orbit" /><b>Opening your game room…</b></div>}
       {isRoomRoute && validRoom && route && currentRoom && <div className={`game-app-shell ${route.page === 'live' ? 'game-app-shell--live' : ''}`}>
-        <RoomHeader code={currentRoom.code} connection={backendConnection} onLeave={() => setConfirm('leave')} onReset={() => setConfirm('reset')} onCopy={() => void handleCopyRoomCode()} />
+        <RoomHeader code={currentRoom.code} connection={backendConnection} theme={theme} onToggleTheme={toggleTheme} onLeave={() => setConfirm('leave')} onReset={() => setConfirm('reset')} onCopy={() => void handleCopyRoomCode()} />
         {isReadyForRoute && route.page === 'lobby' && <LobbyPage
           room={currentRoom}
           localPlayerId={localPlayerId ?? ''}
@@ -289,12 +291,12 @@ export default function App() {
           onLobby={() => void handleReturnLobby()}
           onHome={() => void handleGoHome()}
         />}
-        {!isReadyForRoute && !loadingRoom && <div className="room-page-content page-wrap"><div className="empty-state route-state-error"><span className="eyebrow">STAGE NOT READY</span><h2>This part of the game isn’t ready yet.</h2><p>The room is currently in a different stage. Jump back to the latest step to continue.</p><button className="btn btn--primary" onClick={() => navigate(`/room/${currentRoom.code}/${currentRoom.status === 'lobby' ? 'lobby' : currentRoom.status === 'playing' ? 'live' : 'results'}`)}>Return to the live game</button></div></div>}
+        {!isReadyForRoute && !loadingRoom && <div className="room-page-content page-wrap"><div className="empty-state route-state-error"><span className="eyebrow">SYNCING ROOM</span><h2>Moving to the active game screen…</h2><button className="btn btn--primary" onClick={() => navigate(`/room/${currentRoom.code}/${currentRoom.status === 'lobby' ? 'lobby' : currentRoom.status === 'playing' ? 'live' : 'results'}`)}>Go to active screen</button></div></div>}
       </div>}
 
-      {isRoomRoute && !validRoom && !loadingRoom && <div className="not-found-screen"><BrandLogo /><div className="not-found-icon"><Icon name="search" size={30} /></div><span className="eyebrow">ROOM NOT FOUND</span><h1>That room has <span>left the stage.</span></h1><p>This room code may be incorrect, expired, or you may need to join again with the code.</p><div><button className="btn btn--primary" onClick={() => navigate('/')}>Back to home</button><button className="btn btn--quiet" onClick={openJoin}>Join another room</button></div></div>}
+      {isRoomRoute && !validRoom && !loadingRoom && <div className="not-found-screen"><BrandLogo /><div className="not-found-icon"><Icon name="search" size={30} /></div><span className="eyebrow">ROOM NOT FOUND</span><h1>Room <span>not found</span></h1><p>Check the room code or create a new room.</p><div><button className="btn btn--primary" onClick={() => navigate('/')}>Back to home</button><button className="btn btn--quiet" onClick={openJoin}>Join another room</button></div></div>}
 
-      {modal === 'create' && <Modal title="Create your room" description="Play with friends or add bots solo. Each performer picks their act theme on their own turn!" onClose={() => setModal(null)}><form className="modal-form" onSubmit={handleCreateRoom}><label className="field-label" htmlFor="create-name">Your name</label><input id="create-name" className="field-input" value={displayName} onChange={(event) => setDisplayName(event.target.value)} minLength={2} maxLength={18} autoFocus placeholder="e.g. Alex" /><small className="field-hint">2–18 characters. No account needed.</small><span className="field-label field-label--spaced">How many rounds?</span><div className="segmented-control"><button type="button" className={roundCount === 3 ? 'selected' : ''} onClick={() => setRoundCount(3)}>3 rounds</button><button type="button" className={roundCount === 5 ? 'selected' : ''} onClick={() => setRoundCount(5)}>5 rounds</button></div>{formError && <div className="form-error" role="alert">{formError}</div>}<button className="btn btn--primary btn--large modal-submit" type="submit" disabled={busy}>{busy ? 'Creating…' : 'Create room'} <Icon name="arrow-right" size={16} /></button></form></Modal>}
+      {modal === 'create' && <Modal title="Create your room" description="Enter your name and choose how many rounds to play." onClose={() => setModal(null)}><form className="modal-form" onSubmit={handleCreateRoom}><label className="field-label" htmlFor="create-name">Your name</label><input id="create-name" className="field-input" value={displayName} onChange={(event) => setDisplayName(event.target.value)} minLength={2} maxLength={18} autoFocus placeholder="e.g. Alex" /><small className="field-hint">2–18 characters</small><span className="field-label field-label--spaced">How many rounds?</span><div className="segmented-control"><button type="button" className={roundCount === 3 ? 'selected' : ''} onClick={() => setRoundCount(3)}>3 rounds</button><button type="button" className={roundCount === 5 ? 'selected' : ''} onClick={() => setRoundCount(5)}>5 rounds</button></div>{formError && <div className="form-error" role="alert">{formError}</div>}<button className="btn btn--primary btn--large modal-submit" type="submit" disabled={busy}>{busy ? 'Creating…' : 'Create room'} <Icon name="arrow-right" size={16} /></button></form></Modal>}
 
       {modal === 'join' && <Modal title="Join a room" description="Enter the six-character code your host shared with you." onClose={() => setModal(null)}><form className="modal-form" onSubmit={handleJoinRoom}><label className="field-label" htmlFor="join-name">Your name</label><input id="join-name" className="field-input" value={joinName} onChange={(event) => setJoinName(event.target.value)} minLength={2} maxLength={18} autoFocus placeholder="e.g. Sam" /><label className="field-label field-label--spaced" htmlFor="join-code">Six-character room code</label><input id="join-code" className="field-input room-code-input" value={joinCode} onChange={(event) => setJoinCode(normalizeRoomCode(event.target.value))} maxLength={6} placeholder="ABC123" autoComplete="off" />{formError && <div className="form-error" role="alert">{formError}</div>}<button className="btn btn--primary btn--large modal-submit" type="submit" disabled={busy}>{busy ? 'Joining…' : 'Join room'} <Icon name="arrow-right" size={16} /></button></form></Modal>}
 

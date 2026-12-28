@@ -63,7 +63,7 @@ function GalleryScene({ selectedId }: { selectedId: string }) {
 }
 
 function GalleryLoading() {
-  return <Html center><div className="character-gallery-loading">Loading all eight supplied characters…</div></Html>;
+  return <Html center><div className="character-gallery-loading">Loading characters…</div></Html>;
 }
 
 export default function CharacterGallery3D({ selectedId, onSelect }: { selectedId: string; onSelect: (characterId: string) => void }) {
@@ -74,7 +74,7 @@ export default function CharacterGallery3D({ selectedId, onSelect }: { selectedI
           <Suspense fallback={<GalleryLoading />}><GalleryScene selectedId={selectedId} /></Suspense>
         </Canvas>
       </div>
-      <div className="character-gallery-hit-grid" aria-label="Choose one of eight 3D characters">
+      <div className="character-gallery-hit-grid" aria-label="Choose a character">
         {CHARACTERS.map((character, index) => (
           <button
             key={character.id}

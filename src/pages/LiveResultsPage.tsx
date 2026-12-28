@@ -17,17 +17,17 @@ export default function LiveResultsPage({ room, localPlayerId, onPlayAgain, onLo
       <div className="live-results-confetti" aria-hidden="true">✦　✳　✧　✦　✳</div>
       <div className="live-results-hero">
         <div className="live-results-trophy"><Icon name="trophy" size={32} /></div>
-        <span className="eyebrow">NAUTANKI LEAGUE · MATCH COMPLETE</span>
-        <h1>{winner ? `${winner.displayName} takes the crown!` : 'What a game!'}</h1>
-        <p>{room.turnHistory.length} live acts. {room.players.length} players. One very competitive chat.</p>
+        <span className="eyebrow">MATCH COMPLETE</span>
+        <h1>{winner ? `${winner.displayName} takes the crown!` : 'Match complete!'}</h1>
+        <p>{room.turnHistory.length} turns · {room.players.length} players</p>
       </div>
-      {winner && <section className="live-champion-card"><PlayerAvatar player={winner} size="lg" /><div><span className="eyebrow">THE GUESSING CHAMPION</span><h2>{winner.displayName}</h2><p>Closest answers across the match</p></div><strong>{room.liveScores[winner.id] ?? 0}<small>PTS</small></strong></section>}
+      {winner && <section className="live-champion-card"><PlayerAvatar player={winner} size="lg" /><div><span className="eyebrow">WINNER</span><h2>{winner.displayName}</h2></div><strong>{room.liveScores[winner.id] ?? 0}<small>PTS</small></strong></section>}
       <section className="live-final-leaderboard">
-        <div className="live-score-strip-heading"><span className="eyebrow">FINAL LEADERBOARD</span><small>AI match points</small></div>
+        <div className="live-score-strip-heading"><span className="eyebrow">FINAL LEADERBOARD</span></div>
         {standings.map((player: Player, index) => <div className="live-final-row" key={player.id}><span>{String(index + 1).padStart(2, '0')}</span><PlayerAvatar player={player} size="sm" /><b>{player.displayName}{player.isDemo ? ' · BOT' : ''}{player.id === localPlayerId ? ' · you' : ''}</b><strong>{room.liveScores[player.id] ?? 0} pts</strong></div>)}
       </section>
       <section className="live-turn-history">
-        <div className="live-score-strip-heading"><span className="eyebrow">ACTING RECAP</span><small>{room.turnHistory.length} turns</small></div>
+        <div className="live-score-strip-heading"><span className="eyebrow">TURN RECAP</span><small>{room.turnHistory.length} turns</small></div>
         {room.turnHistory.map((turn) => (
           <div className="live-turn-history-row" key={turn.turnNumber}>
             <span>#{turn.turnNumber}</span>

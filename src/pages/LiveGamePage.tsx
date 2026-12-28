@@ -271,9 +271,9 @@ export default function LiveGamePage({ room, localPlayerId, socket, onSendMessag
       : poseStatus === 'loading'
         ? 'Starting motion tracker…'
         : poseStatus === 'paused'
-          ? 'Camera off · idle pose'
+          ? 'Camera off'
           : poseStatus === 'error'
-            ? 'Motion tracker unavailable'
+            ? 'Motion tracker off'
             : null;
 
   return (
@@ -308,7 +308,7 @@ export default function LiveGamePage({ room, localPlayerId, socket, onSendMessag
         <div className="live-clue-center">
           {isChoosing ? (
             <div className="live-clue-waiting">
-              <strong>{isPerformer ? 'Pick a theme in the popup to start your turn!' : `${performer?.displayName ?? 'Performer'} is choosing a theme…`}</strong>
+              <strong>{isPerformer ? 'Choose a theme to start your turn!' : `${performer?.displayName ?? 'Performer'} is choosing a theme…`}</strong>
             </div>
           ) : isResolved && room.lastTurnResult ? (
             <div className="live-clue-reveal-inline">
@@ -364,7 +364,6 @@ export default function LiveGamePage({ room, localPlayerId, socket, onSendMessag
                   <strong>{botActState.activeBeat.label}</strong>
                 </div>
               )}
-              <div className="live-room-scene-tag"><span /> THE LIVING ROOM</div>
               {isResolved && room.lastTurnResult && (
                 <div className="live-stage-reveal-overlay" role="status" aria-live="polite">
                   <div className="live-stage-reveal-card">
@@ -420,7 +419,6 @@ export default function LiveGamePage({ room, localPlayerId, socket, onSendMessag
               {poseLabel && <span className={`live-pose-pill ${poseStatus === 'tracking' && personDetected ? 'is-active' : ''}`}><i />{poseLabel}</span>}
               {isPerformer && !isChoosing && !isResolved && <button className="live-finish-button" onClick={() => { if (room.turnEndsAt) finishedTurnKeyRef.current = `${room.turnNumber}:${room.turnEndsAt}`; void onFinishTurn(true); }}>Finish my act <Icon name="arrow-right" size={15} /></button>}
               {isBotPerformer && isHost && !isChoosing && !isResolved && <button className="live-finish-button" onClick={() => { if (room.turnEndsAt) finishedTurnKeyRef.current = `${room.turnNumber}:${room.turnEndsAt}`; void onFinishTurn(true); }}>Reveal answer <Icon name="arrow-right" size={15} /></button>}
-              <span className="live-no-recording"><Icon name="shield-check" size={14} /> Live only · Not recorded</span>
             </div>
             {cameraError && <div className="live-camera-error"><span>{cameraError}</span><button onClick={() => window.location.reload()}>Retry</button></div>}
           </section>
@@ -428,9 +426,14 @@ export default function LiveGamePage({ room, localPlayerId, socket, onSendMessag
 
         <aside className="live-chat-column live-chat-column--room">
           <section className="live-chat-card">
-            <div className="live-chat-heading"><h2>Chat</h2></div>
+            <div className="live-chat-heading">
+              <h2>ROOM CHAT</h2>
+              <span className="live-chat-count">{visiblePlayers.length} PLAYERS</span>
+            </div>
             <div className="live-chat-messages" aria-live="polite">
-              {room.liveMessages.map((message) => <ChatMessage key={message.id} message={message} />)}
+              {room.liveMessages.map((message) => (
+                <ChatMessage key={message.id} message={message} isLocal={message.playerId === localPlayerId} />
+              ))}
               <div ref={messagesEndRef} />
             </div>
             <form className="live-chat-form" onSubmit={(event) => void submitMessage(event)}>
@@ -468,7 +471,7 @@ export default function LiveGamePage({ room, localPlayerId, socket, onSendMessag
               ))}
             </div>
             <p className="theme-modal-footer">
-              {choosingCategory ? 'Generating your word…' : `Auto-picks Mix in ${chooseSecondsRemaining}s if no theme is selected.`}
+              {choosingCategory ? 'Loading your word…' : `Auto-picks Mix in ${chooseSecondsRemaining}s`}
             </p>
           </div>
         </Modal>
@@ -487,7 +490,7 @@ function VideoTile({ player, stream, isLocal, isPerformer, isBotActing, botBeatL
       {player.isDemo ? (
         <div className={`live-video-placeholder live-video-placeholder--bot ${isBotActing ? 'is-acting' : ''}`}>
           {!isBotActing && <PlayerAvatar player={player} size="lg" />}
-          <span>{isBotActing ? botBeatLabel || 'Acting…' : 'AI Bot player'}</span>
+          <span>{isBotActing ? botBeatLabel || 'Acting…' : 'Bot'}</span>
         </div>
       ) : stream ? (
         <video ref={videoRef} autoPlay playsInline muted={isLocal} />
@@ -503,11 +506,20 @@ function VideoTile({ player, stream, isLocal, isPerformer, isBotActing, botBeatL
   );
 }
 
-function ChatMessage({ message }: { message: LiveMessage }) {
+function ChatMessage({ message, isLocal }: { message: LiveMessage; isLocal: boolean }) {
+  const isCorrect = (message.matchScore ?? 0) >= 85 || (message.pointsAwarded ?? 0) > 0 || Boolean(message.isBestGuess);
+  const messageClasses = [
+    'live-chat-message',
+    `is-${message.kind}`,
+    isLocal ? 'is-you' : '',
+    isCorrect ? 'is-correct' : '',
+  ].filter(Boolean).join(' ');
+
   return (
-    <div className="live-chat-message">
+    <div className={messageClasses}>
       <div>
         <b>{message.displayName}</b>
+        {isCorrect && message.pointsAwarded ? <span className="live-chat-points">+{message.pointsAwarded} pts</span> : null}
       </div>
       <p>{message.text}</p>
     </div>
