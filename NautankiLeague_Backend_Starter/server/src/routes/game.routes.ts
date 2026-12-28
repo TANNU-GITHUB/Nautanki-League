@@ -485,7 +485,7 @@ router.post("/api/rooms/:code/demo-players", requireGuest, async (req, res, next
     const maxToAdd = Number.isInteger(requestedCount) && requestedCount > 0
       ? Math.min(requestedCount, MAX_ROOM_PLAYERS - room.players.length)
       : MAX_ROOM_PLAYERS - room.players.length;
-    const names = ["MochiBot", "Captain Wobble", "Disco Fern", "Pixel Pickle", "Noodle Wizard"];
+    const names = ["Baburao", "Pappu Performer", "Chintu Choreographer"];
     const players = [...room.players];
     let added = 0;
     let nameIndex = 0;

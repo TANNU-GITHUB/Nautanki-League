@@ -1174,21 +1174,11 @@ body {
 .live-chat-card { min-height: 535px; display: flex; flex-direction: column; overflow: hidden; }
 .live-chat-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 17px 17px 13px; border-bottom: 1px solid #edf0ed; }
 .live-chat-heading h2 { margin: 3px 0 0; color: #35464a; font-size: 17px; }
-.live-chat-count { padding: 6px 8px; border-radius: 8px; color: #5a9997; background: #eef8f5; font-size: 9px; font-weight: 800; }
 .live-chat-messages { min-height: 260px; max-height: 455px; flex: 1; display: flex; flex-direction: column; gap: 9px; overflow-y: auto; padding: 13px 14px; }
-.live-chat-empty { flex: 1; display: grid; place-content: center; justify-items: center; gap: 5px; min-height: 200px; color: #92a09d; text-align: center; }
-.live-chat-empty > span { color: #e78374; font-size: 28px; }
-.live-chat-empty b { color: #657472; font-size: 12px; }
-.live-chat-empty small { font-size: 10px; }
 .live-chat-message { max-width: 95%; align-self: flex-start; padding: 9px 11px; border: 1px solid #e7eee8; border-radius: 4px 12px 12px 12px; background: #f8faf8; }
-.live-chat-message.is-mine { align-self: flex-end; border-color: #dce9f0; border-radius: 12px 4px 12px 12px; background: #f2f8fb; }
-.live-chat-message.is-guess { border-left: 3px solid #e98b78; }
-.live-chat-message.is-comment { border-left: 3px solid #70b9ae; }
 .live-chat-message > div { display: flex; align-items: center; gap: 7px; }
 .live-chat-message > div b { color: #536866; font-size: 9px; }
-.live-chat-message > div span { color: #9ba8a5; font-size: 7px; font-weight: 900; letter-spacing: .6px; }
 .live-chat-message p { margin: 4px 0 0; color: #405354; font-size: 11px; line-height: 1.45; overflow-wrap: anywhere; }
-.live-chat-message > small { display: inline-block; margin-top: 5px; color: #4c9c84; font-size: 9px; font-weight: 900; }
 .live-chat-form { padding: 12px 13px 13px; border-top: 1px solid #edf0ed; background: #fcfdfb; }
 .live-chat-mode { display: flex; gap: 6px; margin-bottom: 8px; }
 .live-chat-mode button { padding: 6px 9px; border: 1px solid #e4ebe6; border-radius: 7px; color: #7e8d89; background: #fff; font-size: 9px; font-weight: 800; }
@@ -1199,7 +1189,6 @@ body {
 .live-chat-compose input:focus { border-color: #9bc9bd; box-shadow: 0 0 0 3px rgba(91,166,144,.1); }
 .live-chat-compose button { width: 43px; flex: 0 0 43px; display: grid; place-items: center; border: 0; border-radius: 9px; color: #fff; background: #ed7868; }
 .live-chat-compose button:disabled { opacity: .4; cursor: not-allowed; }
-.live-chat-form > small { display: block; margin-top: 7px; color: #9ba5a2; font-size: 8px; }
 .live-round-reveal { display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: center; gap: 11px; padding: 17px; border-color: #f0dfb9; background: linear-gradient(115deg,#fffbf1,#fff); }
 .live-reveal-icon { width: 42px; height: 42px; display: grid; place-items: center; border-radius: 12px; color: #aa8842; background: #fbf0d7; }
 .live-reveal-copy .eyebrow { color: #b6954e; }
@@ -2649,13 +2638,6 @@ button, input, select, textarea {
   color: var(--mc-white);
   font-size: 17px;
 }
-.game-app-shell .live-chat-count {
-  border: 1px solid rgba(0, 229, 255, .35);
-  color: var(--mc-cyan);
-  background: rgba(0, 229, 255, .1);
-  font-family: 'Montserrat', system-ui, sans-serif;
-  font-weight: 800;
-}
 .live-chat-column--room .live-chat-messages {
   flex: 1 1 0;
   min-height: 0;
@@ -2663,52 +2645,19 @@ button, input, select, textarea {
   padding: 10px 12px;
   gap: 8px;
 }
-.live-chat-column--room .live-chat-empty {
-  min-height: 80px;
-}
-.game-app-shell .live-chat-empty {
-  color: var(--mc-muted);
-}
-.game-app-shell .live-chat-empty > span {
-  color: var(--mc-gold);
-}
-.game-app-shell .live-chat-empty b {
-  color: var(--mc-white);
-}
 .game-app-shell .live-chat-message {
   border: 1px solid rgba(168, 188, 207, .18);
   background: rgba(18, 23, 40, .78);
-}
-.game-app-shell .live-chat-message.is-mine {
-  border-color: rgba(0, 229, 255, .34);
-  background: rgba(17, 36, 56, .88);
-}
-.game-app-shell .live-chat-message.is-guess {
-  border-left: 3px solid var(--mc-gold);
-}
-.game-app-shell .live-chat-message.is-comment {
-  border-left: 3px solid var(--mc-cyan);
 }
 .game-app-shell .live-chat-message > div b {
   color: var(--mc-cyan);
   font-size: 11px;
   font-weight: 800;
 }
-.game-app-shell .live-chat-message.is-mine > div b {
-  color: var(--mc-gold);
-}
-.game-app-shell .live-chat-message > div span {
-  color: var(--mc-muted);
-  font-size: 8px;
-}
 .game-app-shell .live-chat-message p {
   color: var(--mc-white);
   font-size: 12.5px;
   font-weight: 500;
-}
-.game-app-shell .live-chat-message > small {
-  color: var(--mc-green);
-  font-weight: 800;
 }
 .game-app-shell .live-chat-form {
   padding: 13px 15px 14px;
@@ -2754,10 +2703,6 @@ button, input, select, textarea {
   font-family: 'Montserrat', system-ui, sans-serif;
   font-size: 11px;
   font-weight: 900;
-}
-.game-app-shell .live-chat-form > small {
-  color: var(--mc-muted);
-  font-size: 9.5px;
 }
 
 /* Round Reveal & Scoreboards & Results */
@@ -3071,26 +3016,7 @@ button, input, select, textarea {
   }
 }
 
-/* Private >=50% match chat indicator & Skribbl-style per-turn score breakdown */
-.game-app-shell .live-chat-message.is-private {
-  border-color: rgba(255, 210, 63, .5);
-  border-left: 3px solid var(--mc-gold);
-  background: rgba(52, 42, 16, .62);
-}
-.game-app-shell .live-chat-private-badge {
-  margin-left: auto;
-  padding: 2px 6px;
-  border-radius: 999px;
-  color: var(--mc-navy);
-  background: var(--mc-gold);
-  font-size: 7px;
-  font-style: normal;
-  font-weight: 900;
-  letter-spacing: .5px;
-}
-.game-app-shell .live-chat-message > small.is-private-note {
-  color: var(--mc-gold);
-}
+/* Skribbl-style per-turn score breakdown */
 .live-turn-scores {
   grid-column: 1 / -1;
   display: grid;
@@ -3253,6 +3179,16 @@ button, input, select, textarea {
 .live-video-placeholder--bot {
   background: radial-gradient(circle at top, rgba(0, 229, 255, .18), rgba(18, 23, 40, .96));
 }
+.live-video-placeholder--bot.is-acting {
+  padding: 12px;
+}
+.live-video-placeholder--bot.is-acting span {
+  max-width: 90%;
+  color: var(--mc-white);
+  font-size: 12px;
+  line-height: 1.35;
+  text-align: center;
+}
 
 /* Looping 15-20s bot acting script HUD */
 .live-bot-script-hud {
@@ -3281,19 +3217,6 @@ button, input, select, textarea {
   font-size: 9.5px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-}
-.live-bot-script-bar {
-  height: 5px;
-  border-radius: 999px;
-  overflow: hidden;
-  background: rgba(255, 255, 255, .12);
-}
-.live-bot-script-bar i {
-  display: block;
-  height: 100%;
-  border-radius: 999px;
-  background: linear-gradient(90deg, var(--mc-cyan), var(--mc-gold));
-  transition: width .16s linear;
 }
 .live-bot-director {
   color: var(--mc-muted);
@@ -3334,4 +3257,29 @@ button, input, select, textarea {
 .turn-category-picker button:disabled {
   opacity: .55;
   cursor: wait;
+}
+
+/* Bot live action cue */
+.live-bot-stage-cue {
+  position: absolute;
+  z-index: 4;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(460px, calc(100% - 24px));
+  padding: 8px 12px;
+  border: 1.5px solid rgba(0, 229, 255, .45);
+  border-radius: 12px;
+  background: rgba(18, 23, 40, .86);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .3);
+  pointer-events: none;
+}
+.live-bot-stage-cue strong {
+  display: block;
+  color: var(--mc-white);
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.25;
+  text-align: center;
 }

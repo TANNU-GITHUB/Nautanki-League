@@ -36,10 +36,69 @@ export type BotActionId =
   | 'bow'
   | 'victory_jump'
   | 'dramatic_laugh'
-  | 'shrug';
+  | 'shrug'
+  // Signature Hook Steps (instant recognition)
+  | 'hook_srk_arms'
+  | 'hook_pushpa_chin'
+  | 'hook_naatu_naatu'
+  | 'hook_gangnam'
+  | 'hook_moonwalk'
+  | 'hook_lungi_dance'
+  | 'hook_kala_chashma'
+  | 'hook_chaiyya'
+  | 'hook_rajini_shades'
+  | 'hook_salman_belt'
+  | 'hook_hrithik_wave'
+  | 'hook_kajra_re'
+  | 'hook_bhangra'
+  | 'hook_dab_step'
+  | 'hook_cricket_six'
+  | 'hook_bahubali_lift'
+  | 'hook_train_run'
+  | 'hook_selfie_pout'
+  | 'hook_namaste_bow'
+  | 'hook_towel_step'
+  // Expanded Everyday & Charades Movements
+  | 'brush_teeth'
+  | 'fishing_cast'
+  | 'driving_honk'
+  | 'roller_coaster'
+  | 'invisible_wall'
+  | 'cooking_stir'
+  | 'sleepwalk'
+  | 'umbrella_rain'
+  | 'swimming'
+  | 'climbing_ladder'
+  | 'camera_snap'
+  | 'sleeping_snore'
+  | 'crying_drama'
+  | 'laugh_belly'
+  | 'eating_slurp'
+  | 'singing_mic'
+  | 'dj_scratch'
+  | 'bowling_throw'
+  | 'archery_aim'
+  | 'weight_squat'
+  | 'coin_toss_villain'
+  | 'counting_fingers'
+  | 'clap_cheer'
+  | 'kick_martial'
+  | 'wrestling_stance'
+  | 'typing_panic';
 
 export type Vec3Tuple = [number, number, number];
-export type BotHandShape = 'open' | 'fist' | 'point' | 'relaxed' | 'pinch';
+export type BotHandShape =
+  | 'open'
+  | 'fist'
+  | 'point'
+  | 'relaxed'
+  | 'pinch'
+  | 'peace'
+  | 'thumbs_up'
+  | 'spider'
+  | 'gun'
+  | 'call_me'
+  | 'flat';
 
 export type BotPoseSpec = {
   hipOffset?: Vec3Tuple;
@@ -48,13 +107,16 @@ export type BotPoseSpec = {
   shoulderTwist?: number;
   shoulderTilt?: number;
   headForward?: Vec3Tuple;
+  headUp?: Vec3Tuple;
   upperArmL?: Vec3Tuple;
   lowerArmL?: Vec3Tuple;
   handDirL?: Vec3Tuple;
+  palmL?: Vec3Tuple;
   fingerL?: BotHandShape;
   upperArmR?: Vec3Tuple;
   lowerArmR?: Vec3Tuple;
   handDirR?: Vec3Tuple;
+  palmR?: Vec3Tuple;
   fingerR?: BotHandShape;
   upperLegL?: Vec3Tuple;
   lowerLegL?: Vec3Tuple;
@@ -64,6 +126,7 @@ export type BotPoseSpec = {
 
 export type BotMotionSpec = {
   speed?: number;
+  amplitude?: number;
   hipBob?: number;
   hipSway?: number;
   armSwing?: number;
@@ -71,6 +134,7 @@ export type BotMotionSpec = {
   spineSway?: number;
   yawWave?: number;
   headNod?: number;
+  legSwing?: number;
   jitter?: number;
 };
 
@@ -84,6 +148,7 @@ export type BotActingBeat = {
   label: string;
   energy?: number;
   mirror?: boolean;
+  hookStep?: boolean;
 };
 
 export type BotActingScript = {

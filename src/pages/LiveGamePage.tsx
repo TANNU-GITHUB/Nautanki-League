@@ -249,7 +249,6 @@ export default function LiveGamePage({ room, localPlayerId, socket, onSendMessag
   const secondsRemaining = room.turnEndsAt ? Math.max(0, Math.ceil((room.turnEndsAt - nowMs) / 1000)) : 45;
   const chooseSecondsRemaining = isChoosing && room.choosingEndsAt ? Math.max(0, Math.ceil((room.choosingEndsAt - nowMs) / 1000)) : 15;
   const orderedPlayers = [...visiblePlayers].sort((a, b) => Number(b.id === performerId) - Number(a.id === performerId));
-  const guessCount = room.liveMessages.filter((message) => message.kind === 'guess').length;
   const canGuess = !isPerformer && !isChoosing && !room.turnResolvedAt && myGuesses < 5;
   const activeMask = room.challenge.wordMask || visiblePrivatePrompt?.wordMask || '';
   const activeWordMeta = room.challenge.wordMeta || visiblePrivatePrompt?.wordMeta || '';
@@ -289,6 +288,7 @@ export default function LiveGamePage({ room, localPlayerId, socket, onSendMessag
               stream={player.id === localPlayerId ? localStream : remoteStreams[player.id] ?? null}
               isLocal={player.id === localPlayerId}
               isPerformer={player.id === performerId}
+              isBotActing={player.id === performerId && player.isDemo && !isResolved}
               botBeatLabel={player.id === performerId && player.isDemo && !isResolved ? botActState?.activeBeat.label ?? null : null}
             />
           ))}
@@ -359,6 +359,11 @@ export default function LiveGamePage({ room, localPlayerId, socket, onSendMessag
 
             <div className="live-room-stage">
               <GameRoomScene players={visiblePlayers} performerId={performerId} poseStore={poseStore} botScript={!isResolved && isBotPerformer ? room.botScript : null} />
+              {isBotPerformer && !isResolved && !isChoosing && botActState && (
+                <div className="live-bot-stage-cue" role="status" aria-live="polite">
+                  <strong>{botActState.activeBeat.label}</strong>
+                </div>
+              )}
               <div className="live-room-scene-tag"><span /> THE LIVING ROOM</div>
               {isResolved && room.lastTurnResult && (
                 <div className="live-stage-reveal-overlay" role="status" aria-live="polite">
@@ -423,16 +428,14 @@ export default function LiveGamePage({ room, localPlayerId, socket, onSendMessag
 
         <aside className="live-chat-column live-chat-column--room">
           <section className="live-chat-card">
-            <div className="live-chat-heading"><div><span className="eyebrow">ROOM CHAT · {visiblePlayers.length} PLAYERS</span><h2>Guesses & comments</h2></div><span className="live-chat-count">{guessCount} guesses</span></div>
+            <div className="live-chat-heading"><h2>Chat</h2></div>
             <div className="live-chat-messages" aria-live="polite">
-              {room.liveMessages.length === 0 && <div className="live-chat-empty"><span>✳</span><b>The chat is open!</b><small>Drop a guess or cheer on the performer.</small></div>}
-              {room.liveMessages.map((message) => <ChatMessage key={message.id} message={message} resolved={Boolean(room.turnResolvedAt)} isMine={message.playerId === localPlayerId} />)}
+              {room.liveMessages.map((message) => <ChatMessage key={message.id} message={message} />)}
               <div ref={messagesEndRef} />
             </div>
             <form className="live-chat-form" onSubmit={(event) => void submitMessage(event)}>
               <div className="live-chat-mode"><button type="button" className={messageKind === 'guess' ? 'is-selected' : ''} onClick={() => setMessageKind('guess')} disabled={!canGuess}>{isPerformer ? 'Performer' : `Guess (${Math.max(0, 5 - myGuesses)} left)`}</button><button type="button" className={messageKind === 'comment' ? 'is-selected' : ''} onClick={() => setMessageKind('comment')} disabled={Boolean(room.turnResolvedAt) || isChoosing}>Comment</button></div>
               <div className="live-chat-compose"><input value={messageText} onChange={(event) => setMessageText(event.target.value)} placeholder={isChoosing ? 'Waiting for theme choice…' : messageKind === 'guess' ? 'Type your guess here…' : 'Write a comment…'} maxLength={140} disabled={Boolean(room.turnResolvedAt) || isChoosing || (messageKind === 'guess' && !canGuess)} /><button type="submit" aria-label="Send message" disabled={!messageText.trim() || sending || Boolean(room.turnResolvedAt) || isChoosing || (messageKind === 'guess' && !canGuess)}><span>SEND</span><Icon name="send" size={14} /></button></div>
-              <small>{messageKind === 'guess' ? 'Close guesses stay private to you. Faster right guesses earn more points.' : 'Keep it friendly in room chat.'}</small>
             </form>
           </section>
         </aside>
@@ -474,40 +477,39 @@ export default function LiveGamePage({ room, localPlayerId, socket, onSendMessag
   );
 }
 
-function VideoTile({ player, stream, isLocal, isPerformer, botBeatLabel }: { player: Player; stream: MediaStream | null; isLocal: boolean; isPerformer: boolean; botBeatLabel?: string | null }) {
+function VideoTile({ player, stream, isLocal, isPerformer, isBotActing, botBeatLabel }: { player: Player; stream: MediaStream | null; isLocal: boolean; isPerformer: boolean; isBotActing: boolean; botBeatLabel?: string | null }) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   useEffect(() => {
     if (videoRef.current) videoRef.current.srcObject = stream;
   }, [stream]);
   return (
     <article className={`live-video-tile live-stream-tile ${isPerformer ? 'is-performer' : ''} ${isLocal ? 'is-local' : ''}`}>
-
-      {player.isDemo ? <div className="live-video-placeholder live-video-placeholder--bot"><PlayerAvatar player={player} size="lg" /><span>{isPerformer ? (botBeatLabel || 'Performing loop…') : 'AI Bot player'}</span></div> : stream ? <video ref={videoRef} autoPlay playsInline muted={isLocal} /> : <div className="live-video-placeholder"><PlayerAvatar player={player} size="lg" /><span>{isLocal ? 'Starting your camera…' : 'Connecting video…'}</span></div>}
-      <div className="live-video-name"><span className="live-video-dot" />{player.displayName}{player.isDemo ? ' · BOT' : ''}{isLocal ? ' · you' : ''}{isPerformer ? ' · ACTING' : ''}</div>
-      {isPerformer && <span className="live-spotlight-tag">SPOTLIGHT</span>}
+      {player.isDemo ? (
+        <div className={`live-video-placeholder live-video-placeholder--bot ${isBotActing ? 'is-acting' : ''}`}>
+          {!isBotActing && <PlayerAvatar player={player} size="lg" />}
+          <span>{isBotActing ? botBeatLabel || 'Acting…' : 'AI Bot player'}</span>
+        </div>
+      ) : stream ? (
+        <video ref={videoRef} autoPlay playsInline muted={isLocal} />
+      ) : (
+        <div className="live-video-placeholder">
+          <PlayerAvatar player={player} size="lg" />
+          <span>{isLocal ? 'Starting your camera…' : 'Connecting video…'}</span>
+        </div>
+      )}
+      {!isBotActing && <div className="live-video-name"><span className="live-video-dot" />{player.displayName}{player.isDemo ? ' · BOT' : ''}{isLocal ? ' · you' : ''}{isPerformer ? ' · ACTING' : ''}</div>}
+      {!isBotActing && isPerformer && <span className="live-spotlight-tag">SPOTLIGHT</span>}
     </article>
   );
 }
 
-function ChatMessage({ message, resolved, isMine }: { message: LiveMessage; resolved: boolean; isMine: boolean }) {
-  const isPrivate = Boolean(message.hiddenFromOthers);
+function ChatMessage({ message }: { message: LiveMessage }) {
   return (
-    <div className={`live-chat-message ${message.kind === 'guess' ? 'is-guess' : 'is-comment'} ${isMine ? 'is-mine' : ''} ${isPrivate ? 'is-private' : ''}`}>
+    <div className="live-chat-message">
       <div>
-        <b>{message.displayName}{isMine ? ' · you' : ''}</b>
-        <span>{message.kind === 'guess' ? 'GUESS' : 'CHAT'}</span>
-        {isPrivate && <em className="live-chat-private-badge">ONLY YOU</em>}
+        <b>{message.displayName}</b>
       </div>
       <p>{message.text}</p>
-      {!resolved && isPrivate && <small className="is-private-note">Private — visible only to you</small>}
-      {resolved && message.kind === 'guess' && (
-        <small>
-          {message.matchScore ?? 0}% match
-          {message.isBestGuess && (message.pointsAwarded ?? 0) > 0 ? ` · +${message.pointsAwarded} pts (best)` : ''}
-          {isPrivate ? ' · only you' : ''}
-        </small>
-      )}
-      {resolved && message.kind !== 'guess' && isPrivate && <small className="is-private-note">Close match — only you could see this</small>}
     </div>
   );
 }
