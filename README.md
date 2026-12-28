@@ -1,33 +1,163 @@
-# Nautanki League — Live Guessing Edition
+<div align="center">
 
-Nautanki League is a real-time multiplayer acting and guessing game. Players join a private room, one player acts out a secret prompt on camera, and everyone else watches the live feed while sending guesses and chat comments. At the end of the turn, the judge scores guesses by semantic closeness and awards points to the closest answer.
+<img src="./public/assets/nautanki-logo.png" alt="Nautanki League Logo" width="140" />
 
-## What's in this version
+# Nautanki League
 
-- **2–4 real players per room.** A match can only start once at least two real players are connected and ready. Demo bots are not used in live matches.
-- **Immersive living-room stage.** A 3D room places four supplied FBX couches around a central round table, with a plant on the table and a round rug underneath. Each selected player character is seated on a couch with their display name above them. The camera can orbit and zoom around the set.
-- **Eight supplied 3D characters.** Every player can preview and choose from four men and four women FBX characters in the lobby before the match starts. The selected model appears seated in the live room.
-- **Separate live-camera panel.** WebRTC video tiles appear in a dedicated sidebar beside the 3D room. They never cover the room scene. Camera and microphone controls remain below the stage.
-- **Separate room chat.** Guesses and comments stay in their own panel below the live-camera tiles, leaving the central 3D room unobstructed.
-- **Private acting prompt.** The secret prompt is sent only to the current performer. Other players see the public game state, not the answer.
-- **Live guess and chat panel.** Players can submit up to five guesses per turn and send short comments while watching. The performer cannot guess their own prompt.
-- **AI-based answer judging.** When `GEMINI_API_KEY` is configured, Gemini evaluates semantic similarity and paraphrases. Without a key, a local text-similarity fallback keeps the game playable.
-- **Rotating performers and points.** Each participant gets a turn in each round. The closest guess earns points; turn outcomes and the final standings are shown after the match.
-- **No recording or clip upload.** The app streams the live camera feed through WebRTC. It does not use `MediaRecorder`, save recordings, or upload player videos.
-- Existing room codes, lobby styling, game flow, and round-count choices are retained.
+**Real-time multiplayer 3D acting & guessing game built with React Three Fiber, MediaPipe, WebRTC, Socket.IO, and AI-powered judging.**
 
-## Requirements
+[![Live Frontend](https://img.shields.io/badge/Frontend-Vercel-000000?style=for-the-badge&logo=vercel&logoColor=white)](https://nautanki-league.vercel.app)
+[![Live Backend](https://img.shields.io/badge/Backend-Render-46E3B7?style=for-the-badge&logo=render&logoColor=black)](https://nautanki-league.onrender.com/health)
+[![React 19](https://img.shields.io/badge/React-19-61DAFB?style=for-the-badge&logo=react&logoColor=black)](https://react.dev/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![Three.js](https://img.shields.io/badge/Three.js-R3F-000000?style=for-the-badge&logo=threedotjs&logoColor=white)](https://r3f.docs.pmnd.rs/)
 
-- Node.js 20 or later and npm
-- MongoDB locally or a reachable MongoDB Atlas database
-- Camera/microphone permissions for players who want to perform or speak
-- HTTPS in deployed environments (camera/mic browser permissions generally require a secure context; localhost is suitable for local development)
+**[Play Live](https://nautanki-league.vercel.app)** · **[API Health Check](https://nautanki-league.onrender.com/health)** · **[Deployment Guide](#deployment)** · **[Local Setup](#local-development)**
 
-## Run locally
+</div>
 
-Use two terminals from the project root.
+---
 
-### 1. Start the backend
+## Live Links
+
+| Service | Host | URL | Status / Notes |
+| --- | --- | --- | --- |
+| **Frontend** | Vercel | [nautanki-league.vercel.app](https://nautanki-league.vercel.app) | React + Vite production build |
+| **Backend API & Socket.IO** | Render | [nautanki-league.onrender.com](https://nautanki-league.onrender.com) | Auto-deploys from `main` |
+| **Health Endpoint** | Render | [nautanki-league.onrender.com/health](https://nautanki-league.onrender.com/health) | Returns API & MongoDB status |
+
+> **Cold-start note:** The backend runs on Render's free tier and sleeps after periods of inactivity. The first request after idle may take 30–60 seconds to wake up.
+
+---
+
+## Overview
+
+**Nautanki League** brings classic party charades into a shared 3D living room. Players create or join a private 6-character room (2–4 players, real participants or playable AI bots), pick one of eight animated 3D characters, and take turns acting out secret prompts while everyone else races to guess correctly.
+
+- **Real players** perform live via **WebRTC** video/audio mesh with optional **MediaPipe** pose & hand tracking retargeted onto their 3D avatar.
+- **AI bot players** generate dynamic, non-deterministic 3D acting scripts (via **Groq / Grok**) and play them out directly on the 3D stage.
+- **Guesses** are evaluated semantically via **Gemini** (with a local text-similarity fallback) and scored **Skribbl-style** with guess privacy protection.
+
+---
+
+## Key Features
+
+- **2–4 Player Private Rooms** — Join with a 6-character room code, enforce room capacity atomically, and mix real players with playable demo bots.
+- **Interactive 3D Living Room** — Built with React Three Fiber and Drei, featuring FBX couches, central round table, rug, houseplant, and orbit/zoom camera controls.
+- **8 Selectable 3D Characters** — Preview all four male and four female rigged FBX characters in a unified 3D gallery before the match.
+- **Live Pose Tracking & Bot Acting** — MediaPipe pose/hand landmark extraction with One Euro smoothing (`src/pose/`) plus scripted 3D bot performances (`botActingScript.ts` + `botActor.ts`).
+- **Live Camera & Audio (No Recording)** — Peer-to-peer WebRTC mesh in a dedicated sidebar beside the 3D stage. Nothing is recorded or uploaded to the server.
+- **Per-Turn Categories** — Choose between **Mix**, **Bollywood Movies**, **Songs**, **Actor**, and **Word**.
+- **AI Semantic Judging & Guess Privacy** — Gemini evaluates paraphrases and partial matches (local fallback when unconfigured), while 50%+ close-guess privacy keeps answers hidden from other guessers.
+- **Skribbl-Style Scoring & Rotation** — Speed-based points across configurable rounds, turn reveals, and final standings with instant replay or lobby reset.
+- **Light / Dark Theme Toggle** — Persistent theme switching (`useTheme.ts` + `ThemeToggle.tsx`) and custom brand logo/favicon.
+
+---
+
+## Architecture
+
+```mermaid
+flowchart LR
+  U[Browser Clients] -->|HTTPS| V["Frontend (Vercel)<br/>React 19 · Vite · R3F"]
+  V -->|REST API + Bearer Token| R["Backend (Render)<br/>Express 5 · Socket.IO"]
+  V <-->|WebSocket Signaling| R
+  U <-->|WebRTC P2P Mesh| U
+  R -->|Mongoose| M[(MongoDB Atlas)]
+  R -->|Semantic Judging| G[Gemini API]
+  R -->|Bot Acting Scripts| X[Groq / Grok API]
+```
+
+- **Frontend (`/`):** React 19 SPA compiled by Vite, hosting the 3D stage, MediaPipe WASM/task assets, WebRTC client, and Socket.IO client.
+- **Backend (`NautankiLeague_Backend_Starter/server/`):** Express 5 + TypeScript API, Socket.IO room/signaling server, hashed guest-session auth, MongoDB models (`GameRoom`, `GuestSession`), and AI integrations.
+
+---
+
+## Tech Stack
+
+| Layer | Technologies |
+| --- | --- |
+| **Frontend** | React 19, TypeScript, Vite 8, React Three Fiber, Drei, Three.js, Socket.IO Client |
+| **Computer Vision** | MediaPipe Tasks Vision (Pose & Hand Landmarker), One Euro Filter |
+| **Real-Time Media** | WebRTC (STUN + optional TURN relay), Socket.IO signaling |
+| **Backend** | Node.js >= 20, Express 5, TypeScript, Socket.IO 4, Helmet, CORS |
+| **Database** | MongoDB / MongoDB Atlas, Mongoose 8 |
+| **AI Services** | Groq / Grok (xAI) for dynamic bot acting scripts, Gemini for semantic guess judging |
+| **Hosting** | Vercel (Frontend), Render (Backend) |
+
+---
+
+## Deployment
+
+### Backend — Render
+
+| Setting | Value |
+| --- | --- |
+| **Repository** | `TANNU-GITHUB/Nautanki-League` (`main`) |
+| **Root Directory** | `NautankiLeague_Backend_Starter/server` |
+| **Build Command** | `npm install --include=dev && npm run build` |
+| **Start Command** | `npm start` |
+| **Auto-Deploy** | Enabled on push to `main` |
+
+Required & optional environment variables on Render:
+
+| Variable | Required | Description |
+| --- | --- | --- |
+| `NODE_ENV` | Yes | `production` |
+| `MONGODB_URI` | Yes | MongoDB Atlas URI (append `/nautankileague?retryWrites=true&w=majority` to avoid the default `test` DB) |
+| `CLIENT_ORIGIN` | Yes | Exact frontend origin: `https://nautanki-league.vercel.app` (**no trailing slash**) |
+| `GROK_API_KEY` | Optional | Enables AI 3D bot acting scripts (also accepts `GROQ_API_KEY` or `XAI_API_KEY`) |
+| `GROK_BASE_URL` | Optional | Defaults to `https://api.groq.com/openai/v1` for `gsk_` keys, else `https://api.x.ai/v1` |
+| `GROK_MODEL` | Optional | Defaults to `openai/gpt-oss-120b` (Groq) or `grok-3-mini` (xAI) |
+| `GEMINI_API_KEY` | Optional | Enables Gemini semantic guess matching (local fallback if unset) |
+| `GEMINI_MODEL` | Optional | Defaults to `gemini-3.8-flash` |
+
+> Leave `PORT` unset on Render — the platform injects it automatically. Ensure MongoDB Atlas **Network Access** permits connections from Render.
+
+### Frontend — Vercel
+
+| Setting | Value |
+| --- | --- |
+| **Project** | `nautanki-league` (`tusharparihar05s-projects`) |
+| **Framework Preset** | Vite |
+| **Root Directory** | `./` |
+| **Build Command** | `vite build` |
+| **Output Directory** | `dist` |
+| **Production URL** | `https://nautanki-league.vercel.app` |
+
+Production environment variables on Vercel:
+
+| Variable | Required | Value / Description |
+| --- | --- | --- |
+| `VITE_API_URL` | Yes | `https://nautanki-league.onrender.com` |
+| `VITE_SOCKET_URL` | Yes | `https://nautanki-league.onrender.com` |
+| `VITE_STUN_URL` | Optional | Custom STUN server (defaults to Google STUN) |
+| `VITE_TURN_URL` | Optional | TURN server URL for restrictive mobile/campus networks |
+| `VITE_TURN_USERNAME` | Optional | TURN username |
+| `VITE_TURN_CREDENTIAL` | Optional | TURN credential |
+
+### Redeploying Updates
+
+- **Backend (Render):** Updates automatically when commits are pushed to `main` on `TANNU-GITHUB/Nautanki-League`.
+- **Frontend (Vercel):** Deployed via Vercel CLI from the local checkout (`TANNU-GITHUB/Nautanki-League` is not directly linked to Vercel's GitHub App on the personal account). After pulling the latest changes, deploy with:
+
+```bash
+git pull origin main
+npx vercel --prod
+```
+
+> To enable automatic frontend deploys on every push, import `TANNU-GITHUB/Nautanki-League` directly from the repository owner's Vercel account (or approve the Vercel GitHub App) and configure the two `VITE_*` variables above.
+
+---
+
+## Local Development
+
+### Prerequisites
+
+- **Node.js 20+** and npm
+- **MongoDB** (local instance or MongoDB Atlas)
+- Camera & microphone permissions for live performing (`localhost` is supported; HTTPS is required in production)
+
+### 1. Start the Backend
 
 ```bash
 cd NautankiLeague_Backend_Starter/server
@@ -35,151 +165,149 @@ npm install
 cp .env.example .env
 ```
 
-Edit `NautankiLeague_Backend_Starter/server/.env`:
+Update `NautankiLeague_Backend_Starter/server/.env`:
 
 ```env
-PORT=5000
+PORT=5001
 NODE_ENV=development
 MONGODB_URI=mongodb://127.0.0.1:27017/nautankileague
 CLIENT_ORIGIN=http://localhost:5173
 GEMINI_API_KEY=your_gemini_api_key
 GEMINI_MODEL=gemini-3.8-flash
+GROK_API_KEY=your_groq_or_xai_api_key
+GROK_BASE_URL=https://api.groq.com/openai/v1
+GROK_MODEL=openai/gpt-oss-120b
 ```
-
-`GEMINI_API_KEY` is optional. Add your own key to enable Gemini semantic judging. Keep this file private and never commit it.
-
-Start the API:
 
 ```bash
 npm run dev
 ```
 
-The backend listens at `http://localhost:5000` and needs MongoDB to be reachable.
+### 2. Start the Frontend
 
-### 2. Start the frontend
-
-Open a second terminal at the project root:
+Open a second terminal at the repository root:
 
 ```bash
 npm install
 cp .env.example .env
+```
+
+Make sure `VITE_API_URL` and `VITE_SOCKET_URL` match your backend `PORT` (e.g., `http://localhost:5001`):
+
+```env
+VITE_API_URL=http://localhost:5001
+VITE_SOCKET_URL=http://localhost:5001
+```
+
+```bash
 npm run dev
 ```
 
-The root frontend manifest now includes React Three Fiber, Drei, and Three.js. Run `npm install` once on your machine so npm refreshes the frontend lockfile with these new packages. Open `http://localhost:5173` after Vite starts.
+Open [http://localhost:5173](http://localhost:5173).
 
-The frontend `.env` defaults to:
+---
 
-```env
-VITE_API_URL=http://localhost:5000
-VITE_SOCKET_URL=http://localhost:5000
+## How a Match Works
+
+1. The host creates a private room and shares its 6-character code.
+2. 2–4 players (real or AI bots) join, choose from the eight 3D FBX characters in the gallery, and ready up.
+3. The host starts the match; the performer chooses a category (if prompted) and receives the secret acting prompt privately.
+4. Real players act on camera (with optional pose tracking); bots play generated 3D acting scripts on stage.
+5. Guessers submit guesses and chat messages in the side panel while watching the live stage and video feed.
+6. The backend scores guesses using Gemini (or local similarity fallback), reveals the turn result, and rotates to the next performer.
+7. After all rounds finish, final standings are shown with options to replay or return to the lobby.
+
+---
+
+## API Reference
+
+| Method | Endpoint | Description |
+| --- | --- | --- |
+| `GET` | `/health` | Service and MongoDB connection health check |
+| `POST` | `/api/guest-session` | Create a guest session and bearer token |
+| `GET` / `PATCH` | `/api/guest-session` | Retrieve or update current guest session |
+| `POST` | `/api/rooms` | Create a game room |
+| `POST` | `/api/rooms/:code/join` | Join a room (atomic 4-player max check) |
+| `GET` | `/api/rooms/:code` | Fetch public room snapshot |
+| `PATCH` | `/api/rooms/:code/ready` | Toggle player ready status |
+| `PATCH` | `/api/rooms/:code/settings` | Update room settings (round count, etc.) |
+| `PATCH` | `/api/rooms/:code/players/me/character` | Save selected 3D character |
+| `POST` | `/api/rooms/:code/demo-players` | Add playable AI bot players |
+| `DELETE` | `/api/rooms/:code/players/:playerId` | Remove a player from the room |
+| `POST` | `/api/rooms/:code/start` | Start the match |
+| `POST` | `/api/rooms/:code/choose-category` | Pick the category for the current turn |
+| `POST` | `/api/rooms/:code/live-message` | Submit a guess or chat comment |
+| `POST` | `/api/rooms/:code/finish-turn` | Judge guesses and reveal turn results |
+| `POST` | `/api/rooms/:code/advance-turn` | Move to the next performer |
+| `POST` | `/api/rooms/:code/replay` | Replay a match in the same room |
+| `POST` | `/api/rooms/:code/reset` | Reset room back to the lobby |
+| `DELETE` | `/api/rooms/:code/leave` | Leave or close the room |
+
+Socket.IO broadcasts room snapshots and relays WebRTC offer/answer/ICE signaling strictly within room boundaries. Secret prompts are emitted only to the active performer's private channel.
+
+---
+
+## Project Structure
+
+```text
+Nautanki-League/
+├── public/
+│   ├── assets/                        # Brand logo and stage imagery
+│   ├── mediapipe/                     # Bundled WASM runtime & pose/hand models
+│   └── models/                        # Living-room & 8 selectable character FBX assets
+├── src/
+│   ├── components/
+│   │   ├── characters/                # 3D character loaders, previews, and gallery
+│   │   ├── game/                      # R3F living-room scene, seats, furniture, avatars
+│   │   ├── layout/                    # BrandLogo, RoomHeader
+│   │   └── ui/                        # BackendStatus, ThemeToggle, Modal, Toast, Icon
+│   ├── constants/                     # Room limits & category definitions
+│   ├── hooks/                         # useWebRTC, usePoseTracker, useTheme, useBackendConnection
+│   ├── pages/                         # LandingPage, LobbyPage, LiveGamePage, LiveResultsPage
+│   ├── pose/                          # MediaPipe extractor, retargeter, One Euro filter, botActor
+│   ├── services/                      # Typed API client (gameApi.ts)
+│   └── types/                         # Shared game & pose TypeScript definitions
+└── NautankiLeague_Backend_Starter/
+    └── server/
+        └── src/
+            ├── config/                # env.ts, database.ts
+            ├── controllers/           # health.controller.ts
+            ├── middleware/            # Guest auth, error & 404 handlers
+            ├── models/                # GameRoom.ts, GuestSession.ts
+            ├── routes/                # game.routes.ts, health.routes.ts
+            ├── sockets/               # Socket.IO room & WebRTC signaling
+            └── utils/                 # botActingScript, botRunner, grok, liveGame, prompts
 ```
 
-Keep the frontend origins aligned with the backend `CLIENT_ORIGIN` if you change ports or deploy the app.
+---
 
-## 3D room scene
-
-The live room is rendered with **React Three Fiber** (`@react-three/fiber`) and **Drei**. The four couches, rug, round table, plant, and eight selectable character models load from the supplied FBX assets in `public/models/`. The lobby's `CharacterPreview3D.tsx` displays the currently selected FBX character. The scene is split into reusable files under `src/components/game/room/`: `FurnitureAsset.tsx` loads and scales FBX props, `SeatedCharacter.tsx` positions each player's model on a couch and renders the nameplate, `RoomEnvironment.tsx` defines the room shell and lighting, and `sceneAssets.ts` stores model paths and the four fixed seat positions. `GameRoomScene.tsx` composes these components inside the React Three Fiber canvas. Orbit controls let players rotate and zoom the room camera.
-
-Character animation clips embedded in an FBX are exposed through Drei's `useAnimations` hook. To trigger an existing clip from a parent component, pass a `playerAnimations` map keyed by player ID, for example `playerAnimations={{ [performerId]: 'wave' }}`. The value must match a clip name present in that character's FBX; the component falls back to an available idle clip when possible. The supplied FBX characters may not contain animation clips yet, so import or add animation clips to the FBX before expecting visible wave/dance/acting motion. This keeps the character animation system ready for future animated assets without pretending the current static models already animate.
-
-If WebGL or an FBX asset cannot load, the scene displays a CSS room preview so the live match UI remains available.
-
-Nautanki League supports **2–4 players per room**. The frontend and backend both enforce the maximum, including an atomic backend check to prevent simultaneous join requests from creating a fifth seat. The live stage assigns one 3D couch seat to each player. Live camera feeds are rendered in the separate sidebar, not on top of the 3D scene.
-
-## Live video networking
-
-The app uses a small-room WebRTC mesh: each browser sends its camera/microphone stream directly to the other players in the room. This is suitable for the requested 2–4 player size and avoids storing video on the backend. STUN is configured for basic connection establishment.
-
-Some corporate, campus, or restrictive mobile networks block direct peer connections. For more reliable production connectivity, configure a TURN service in the frontend environment:
-
-```env
-VITE_TURN_URL=turn:your-turn-host:3478
-VITE_TURN_USERNAME=your_turn_username
-VITE_TURN_CREDENTIAL=your_turn_credential
-```
-
-Use credentials supplied by your TURN provider. Do not commit production TURN credentials. For a deployed site, serve the frontend over HTTPS.
-
-## How a match works
-
-1. The host creates a room and shares its six-character code.
-2. Between two and four real players join, preview one of the eight 3D FBX characters, choose their character, and ready up.
-3. The host starts the match. The server assigns the first performer and privately sends that person the acting prompt.
-4. All players see the 3D living room with contestants seated around the central table. Live cameras and the chat are displayed in separate sidebar panels. Non-performers can send up to five guesses per turn.
-5. After the 45-second turn (or when the performer ends early), the backend judges guesses. Gemini is used when configured; otherwise the local fallback scores textual overlap.
-6. The highest-scoring guess earns points. After a short reveal, the next player performs. This rotates until each player has acted once per round.
-7. The final results page shows the standings and turn history. The host can replay or return to the lobby.
-
-## Main live-game API routes
-
-| Method | Endpoint | Purpose |
-|---|---|---|
-| POST | `/api/guest-session` | Create a guest session |
-| POST | `/api/rooms` | Create a room |
-| POST | `/api/rooms/:code/join` | Join a room (maximum four players) |
-| GET | `/api/rooms/:code` | Load a room snapshot |
-| PATCH | `/api/rooms/:code/ready` | Update ready status |
-| PATCH | `/api/rooms/:code/settings` | Update round count |
-| PATCH | `/api/rooms/:code/players/me/character` | Save the selected character |
-| POST | `/api/rooms/:code/start` | Start a live match (minimum two ready real players) |
-| POST | `/api/rooms/:code/live-message` | Send a guess or chat comment |
-| POST | `/api/rooms/:code/finish-turn` | Judge guesses and reveal the result |
-| POST | `/api/rooms/:code/advance-turn` | Advance to the next performer |
-| POST | `/api/rooms/:code/replay` | Start another match in the same room |
-| POST | `/api/rooms/:code/reset` | Reset the room to its lobby |
-| DELETE | `/api/rooms/:code/leave` | Leave or close the room |
-
-Socket.IO broadcasts room changes and relays WebRTC offer/answer/ICE messages only between members of the same room. The private prompt is sent only to the active performer's player channel.
-
-## Security and deployment notes
-
-- MongoDB guest tokens are stored as hashes; the browser holds the bearer token and sends it with API requests.
-- The secret acting prompt is stored separately from the public room snapshot and is not broadcast to guessers.
-- Do not commit `.env`, API keys, MongoDB credentials, or TURN credentials.
-- Use HTTPS in production and configure CORS (`CLIENT_ORIGIN`) for the deployed frontend.
-- The Gemini API key is used server-side only; it is never sent to browsers.
-
-## Verify
+## Verification
 
 ```bash
-# Frontend
+# Frontend checks
 npm run build
 npm run lint
+npm run typecheck
 
-# Backend
+# Backend checks
 cd NautankiLeague_Backend_Starter/server
 npm run typecheck
 npm run build
 ```
 
-Health check:
+---
 
-```bash
-curl http://localhost:5000/health
-```
+## Security Notes
 
-A healthy response includes `"status":"ok"` and `"database":"connected"`.
+- Guest session tokens are stored **hashed** in MongoDB; clients authenticate via bearer token.
+- Secret prompts are isolated from public room snapshots and never sent to guessers.
+- API keys (`GEMINI_API_KEY`, `GROK_API_KEY`) and database credentials remain strictly **server-side**.
+- Never commit `.env` files, API keys, MongoDB credentials, or production TURN credentials.
+- Serve production builds over **HTTPS** to enable camera/microphone permissions and secure WebRTC.
+- Keep `CLIENT_ORIGIN` on Render matched to the exact deployed frontend URL with no trailing slash.
 
-## Project structure
+---
 
-- `src/` — React frontend, live match pages, WebRTC hook, UI, and API client.
-- `src/components/game/GameRoomScene.tsx` — React Three Fiber canvas and room-scene composition.
-- `src/components/game/room/` — reusable furniture, room environment, seated character/animation controller, and shared scene asset/seat configuration.
-- `public/models/living-room/` — supplied FBX assets for the round rug, couch, round table, and houseplant.
-- `public/models/characters/men/` and `public/models/characters/women/` — the eight selectable FBX character models.
-- `NautankiLeague_Backend_Starter/server/src/` — Express API, MongoDB models, guest-session auth, Gemini judging, and Socket.IO/WebRTC signaling.
+## License
 
-
-
-## 3D character and living-room update
-
-- Character selection displays all eight supplied FBX characters together in one animated 3D gallery. Select a character by clicking its model card; the previous single-character side preview and CSS robot stand-ins have been removed.
-- The eight FBX character files include animation clips. The gallery and lobby previews loop their idle clips, while the lobby emotes select bundled wave/interaction/movement clips where available.
-- The live room seats each contestant on one of the four supplied-FBX couches around the central round table. The seated pose bends the leg and knee bones while the bundled idle animation continues on the upper body.
-- Visible 3D sofa cushions and a round table support are included beneath the supplied FBX furniture models so the seating layout and tabletop remain visible if a detail FBX asset cannot be loaded.
-- Live streams and chat remain in their separate side column, outside the 3D room viewport.
-
-## Latest 3D scene fixes
-
-The live room has a raised, pulled-back camera, guaranteed visible sofa/table geometry beneath the supplied FBX furniture, four inward-facing couch seats, and seated character poses using the source FBX idle clips. The character picker displays the eight supplied FBX models in a two-row 3D gallery rather than robot stand-ins. The room canvas is revealed when the loaded scene mounts.
+See [LICENSE](./LICENSE) for details.
