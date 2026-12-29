@@ -4532,3 +4532,691 @@ html[data-theme='light'] .toast-check {
   color: var(--lt-ivory);
   background: var(--lt-emerald);
 }
+
+
+/* -------------------------------------------------------------------------- */
+/* MOBILE COMPATIBILITY & RESPONSIVE MEDIA LAYOUTS                            */
+/* -------------------------------------------------------------------------- */
+html,
+body {
+  max-width: 100%;
+  overflow-x: clip;
+}
+
+.game-app-shell {
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding-bottom: max(28px, env(safe-area-inset-bottom));
+}
+
+/* Fix fixed-background jitter & zoom issues on iOS Safari / mobile Chrome */
+@media (max-width: 900px) {
+  body,
+  .game-app-shell,
+  html[data-theme='light'] body,
+  html[data-theme='light'] .game-app-shell,
+  .not-found-screen,
+  html[data-theme='light'] .not-found-screen {
+    background-attachment: scroll;
+  }
+}
+
+/* Landing screen: flex column flow so nothing overlaps on tall or short phones */
+@media (max-width: 760px) {
+  .storybook-title-screen.nautanki-title-screen {
+    height: auto;
+    min-height: 100vh;
+    min-height: 100dvh;
+    overflow-x: hidden;
+    overflow-y: auto;
+    background-size: cover;
+    background-position: 75% center;
+  }
+  .nautanki-stage {
+    min-height: 100vh;
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    gap: 18px;
+    padding:
+      calc(66px + env(safe-area-inset-top))
+      max(16px, env(safe-area-inset-right))
+      calc(18px + env(safe-area-inset-bottom))
+      max(16px, env(safe-area-inset-left));
+  }
+  .nautanki-brand-corner {
+    top: max(12px, env(safe-area-inset-top));
+    left: max(14px, env(safe-area-inset-left));
+    max-width: calc(100% - 130px);
+  }
+  .theme-toggle--landing {
+    top: max(12px, env(safe-area-inset-top));
+    right: max(14px, env(safe-area-inset-right));
+  }
+  .nautanki-marquee {
+    position: relative;
+    top: auto;
+    left: auto;
+    right: auto;
+    width: 100%;
+    max-width: 440px;
+    min-height: 98px;
+    margin-top: auto;
+    margin-bottom: auto;
+    padding: 14px 12px 13px;
+  }
+  .nautanki-marquee h1 {
+    font-size: clamp(32px, 10vw, 52px);
+    line-height: .88;
+  }
+  .nautanki-menu {
+    position: relative;
+    top: auto;
+    right: auto;
+    bottom: auto;
+    left: auto;
+    width: 100%;
+    max-width: 400px;
+    height: auto;
+    grid-template-rows: repeat(3, 58px);
+    gap: 10px;
+    padding: 12px;
+  }
+  .nautanki-menu-button {
+    min-height: 58px;
+    padding: 8px 14px 8px 50px;
+  }
+  .nautanki-menu-button > svg {
+    left: 16px;
+    width: 23px;
+    height: 23px;
+  }
+  .nautanki-menu-button > span {
+    font-size: clamp(16px, 4.7vw, 21px);
+  }
+  .nautanki-connection {
+    position: relative;
+    left: auto;
+    right: auto;
+    bottom: auto;
+    transform: none;
+    max-width: 100%;
+    flex-wrap: wrap;
+    justify-content: center;
+    padding: 6px 12px;
+  }
+}
+
+@media (max-width: 420px) {
+  .nautanki-brand-corner {
+    padding: 3px 9px 3px 4px;
+    font-size: 11px;
+    gap: 6px;
+  }
+  .nautanki-brand-corner .brand-mark.brand-mark--logo {
+    width: 26px;
+    height: 26px;
+  }
+  .theme-toggle--landing {
+    padding: 4px 8px 4px 5px;
+    gap: 6px;
+  }
+  .theme-toggle--landing .theme-toggle-label {
+    display: none;
+  }
+  .nautanki-menu {
+    grid-template-rows: repeat(3, 54px);
+    gap: 8px;
+    padding: 10px;
+  }
+  .nautanki-menu-button {
+    min-height: 54px;
+  }
+}
+
+/* Room Topbar: fix high-specificity padding override on mobile live page */
+@media (max-width: 760px) {
+  .room-topbar,
+  .game-app-shell .room-topbar,
+  .game-app-shell--live .room-topbar {
+    min-height: 56px;
+    gap: 8px;
+    padding-top: max(6px, env(safe-area-inset-top));
+    padding-bottom: 6px;
+    padding-left: max(12px, env(safe-area-inset-left));
+    padding-right: max(12px, env(safe-area-inset-right));
+  }
+  .room-topbar .brand {
+    min-width: 0;
+    font-size: 15px;
+    gap: 7px;
+  }
+  .room-topbar .brand > span:last-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .room-topbar .room-topbar-right {
+    gap: 7px;
+    flex-shrink: 0;
+  }
+  .room-topbar .room-code-mini {
+    min-height: 34px;
+    padding: 5px 8px;
+    font-size: 10px;
+    letter-spacing: .08em;
+  }
+  .room-topbar .leave-button {
+    min-height: 34px;
+    padding: 5px 8px;
+    font-size: 11px;
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 440px) {
+  .room-topbar .brand.brand--compact {
+    font-size: 13px;
+  }
+  .game-app-shell .room-topbar .brand--compact .brand-mark.brand-mark--logo,
+  html[data-theme='light'] .game-app-shell .room-topbar .brand--compact .brand-mark.brand-mark--logo {
+    width: 30px;
+    height: 30px;
+  }
+  .room-topbar .room-topbar-right {
+    gap: 5px;
+  }
+  .theme-toggle--topbar {
+    padding: 4px 5px;
+  }
+  .theme-toggle--topbar .theme-toggle-label {
+    display: none;
+  }
+}
+
+@media (max-width: 375px) {
+  .room-topbar .brand.brand--compact > span:last-child {
+    display: none;
+  }
+}
+
+/* Lobby page: clean responsive stage, 2x4 3D character picker & tappable cards */
+@media (max-width: 620px) {
+  .game-lobby {
+    width: calc(100% - 20px);
+    padding-top: 16px;
+    padding-bottom: 28px;
+  }
+  .lobby-topline-new {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+  .lobby-topline-new h1 {
+    font-size: 28px;
+  }
+  .lobby-topline-new p {
+    font-size: 12px;
+  }
+  .lobby-world-stage {
+    min-height: 300px;
+    border-radius: 16px;
+  }
+  .stage-title-tag {
+    top: 12px;
+    left: 12px;
+    padding: 6px 9px;
+  }
+  .stage-title-tag b {
+    font-size: 12px;
+  }
+  .stage-characters {
+    right: -4%;
+    left: -4%;
+    bottom: 42px;
+    width: 108%;
+    height: 225px;
+    transform: scale(.74);
+    transform-origin: bottom center;
+  }
+  .stage-player {
+    min-width: 0;
+    max-width: 112px;
+  }
+  .stage-player-status {
+    top: -14px;
+    opacity: 1;
+    transform: translateX(-50%);
+  }
+  .stage-empty-message {
+    top: 48%;
+    width: 82%;
+  }
+  .stage-empty-message small {
+    white-space: normal;
+  }
+
+  /* Responsive 2 x 4 3D character picker — fits phone width with NO horizontal scroll */
+  .character-picker-gallery-area {
+    overflow-x: visible;
+    padding-bottom: 0;
+  }
+  .character-picker-instruction {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .character-gallery-wrap,
+  .character-gallery-wrap.is-compact {
+    min-width: 0;
+    width: 100%;
+    height: 640px;
+  }
+  .character-gallery-hit-grid.is-compact {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: repeat(4, minmax(0, 1fr));
+  }
+  .character-gallery-hit {
+    padding: 7px 5px 0;
+  }
+  .character-gallery-label {
+    padding: 5px 7px;
+    max-width: calc(100% - 26px);
+  }
+  .character-gallery-label b {
+    font-size: 10px;
+  }
+  .character-gallery-label small {
+    font-size: 7.5px;
+  }
+  .character-gallery-number {
+    top: 7px;
+    right: 7px;
+    font-size: 8px;
+  }
+
+  .emote-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+  }
+  .emote-row > span {
+    grid-column: 1 / -1;
+    margin-right: 0;
+  }
+  .emote-row button {
+    min-height: 38px;
+    font-size: 11px;
+  }
+
+  .lobby-side-column {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .invite-code-line strong {
+    font-size: clamp(22px, 7vw, 29px);
+  }
+  .invite-code-line button {
+    width: 38px;
+    height: 38px;
+  }
+  .invite-share-button,
+  .lobby-add-bot-button,
+  .round-picker-new button,
+  .start-game-button {
+    min-height: 44px;
+    font-size: 12px;
+  }
+  .compact-player {
+    flex-wrap: wrap;
+    padding: 8px 0;
+    gap: 7px;
+  }
+  .compact-ready-button {
+    min-height: 34px;
+    padding: 5px 10px;
+    font-size: 10px;
+  }
+  .compact-bot-remove {
+    width: 30px;
+    height: 30px;
+    flex: 0 0 30px;
+  }
+}
+
+/* Live game room: compact cameras, readable clue bar, scrollable stage reveal & touch chat */
+@media (max-width: 850px) {
+  .live-room-layout,
+  .game-app-shell--live .live-room-layout {
+    width: calc(100% - 20px);
+    padding-top: 10px;
+    padding-bottom: max(18px, env(safe-area-inset-bottom));
+  }
+  .live-game-grid--room {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .live-stream-strip--full {
+    padding: 8px;
+    margin-bottom: 10px;
+  }
+  .live-stream-grid--top {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .live-stream-grid--top.live-stream-grid--1 {
+    grid-template-columns: minmax(0, 220px);
+    justify-content: center;
+  }
+  .live-stream-grid--top .live-stream-tile {
+    flex: initial;
+    width: 100%;
+    max-width: none;
+    aspect-ratio: 4 / 3;
+    height: auto;
+    min-height: 0;
+  }
+  .live-stream-grid--top .live-video-placeholder .player-avatar {
+    transform: scale(.74);
+  }
+  .live-chat-column--room {
+    position: static;
+    height: auto;
+    min-height: 0;
+    max-height: none;
+    display: flex;
+    flex-direction: column;
+  }
+  .live-chat-column--room .live-chat-card {
+    height: clamp(360px, 52dvh, 460px);
+    min-height: 320px;
+    max-height: none;
+  }
+}
+
+@media (max-width: 620px) {
+  .live-room-layout,
+  .game-app-shell--live .live-room-layout {
+    width: calc(100% - 14px);
+    padding-top: 8px;
+  }
+  .live-stream-strip--full {
+    padding: 6px;
+    border-radius: 13px;
+    margin-bottom: 8px;
+  }
+  .live-stream-grid--top {
+    gap: 6px;
+  }
+  .live-stream-grid--top .live-stream-tile {
+    aspect-ratio: 4 / 3;
+    border-radius: 10px;
+  }
+  .live-stream-grid--top .live-video-name {
+    font-size: 8px;
+    padding: 3px 6px;
+  }
+  .live-stream-grid--top .live-spotlight-tag {
+    font-size: 6px;
+    padding: 3px 5px;
+  }
+  .live-video-placeholder--bot.is-acting span {
+    font-size: 10.5px;
+  }
+
+  /* Compact clue bar */
+  .live-clue-bar {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 7px 8px;
+    padding: 8px 10px;
+    margin-bottom: 8px;
+  }
+  .live-clue-meta {
+    gap: 5px;
+    min-width: 0;
+  }
+  .live-clue-theme {
+    font-size: 9px;
+    padding: 2px 7px;
+  }
+  .live-clue-turn,
+  .live-clue-counts {
+    font-size: 9.5px;
+  }
+  .live-clue-bar .live-timer {
+    min-width: 64px;
+    padding: 5px 8px;
+    gap: 5px;
+  }
+  .live-clue-bar .live-timer b {
+    font-size: 12px;
+  }
+  .live-clue-center {
+    grid-column: 1 / -1;
+    order: 3;
+    gap: 5px 8px;
+  }
+  .live-clue-secret-word {
+    max-width: 100%;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .live-clue-secret-word strong {
+    font-size: 12.5px;
+  }
+  .live-word-mask--bar {
+    max-width: 100%;
+    font-size: 11.5px;
+    letter-spacing: .8px;
+    padding: 4px 8px;
+  }
+  .live-clue-hint {
+    font-size: 11px;
+  }
+
+  /* Performer banner & 3D stage */
+  .live-stage-panel--room {
+    padding: 8px;
+    gap: 8px;
+    border-radius: 14px;
+  }
+  .game-app-shell .live-stage-panel--room .live-performer-banner--room {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 6px 9px;
+  }
+  .live-performer-identity {
+    min-width: 0;
+    gap: 8px;
+  }
+  .live-performer-identity > div {
+    min-width: 0;
+  }
+  .live-performer-identity strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .live-viewer-count {
+    font-size: 9px;
+    white-space: nowrap;
+  }
+  .game-app-shell .live-room-stage {
+    height: clamp(250px, 40dvh, 320px);
+    min-height: 250px;
+    border-radius: 11px;
+  }
+  .game-app-shell .room-character-nameplate {
+    font-size: 10px;
+    padding: 4px 8px;
+  }
+  .live-bot-stage-cue {
+    top: 8px;
+    padding: 6px 10px;
+    width: calc(100% - 16px);
+  }
+  .live-bot-stage-cue strong {
+    font-size: 10.5px;
+  }
+
+  /* Reveal overlay inside compact stage */
+  .live-stage-reveal-overlay {
+    padding: 8px;
+    -webkit-overflow-scrolling: touch;
+  }
+  .live-stage-reveal-card {
+    padding: 12px;
+    gap: 9px;
+    border-radius: 12px;
+  }
+  .live-stage-reveal-top {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 8px;
+  }
+  .live-stage-reveal-top h2 {
+    font-size: 16px;
+  }
+  .live-stage-next-pill {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+  .live-stage-reveal-columns {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  /* Media controls: big thumb-friendly buttons */
+  .live-media-controls--room {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+  }
+  .live-media-controls--room .live-media-button {
+    flex: 1 1 calc(50% - 4px);
+    min-height: 42px;
+    font-size: 11px;
+  }
+  .live-media-controls--room .live-pose-pill {
+    width: 100%;
+    justify-content: center;
+    padding: 7px 10px;
+  }
+  .live-media-controls--room .live-finish-button {
+    width: 100%;
+    min-height: 44px;
+    margin-left: 0;
+    font-size: 12px;
+  }
+
+  /* Chat box: prevent iOS zoom on input focus */
+  .live-chat-column--room .live-chat-card {
+    height: clamp(340px, 50dvh, 430px);
+    min-height: 300px;
+  }
+  .game-app-shell .live-chat-heading {
+    padding: 10px 13px;
+  }
+  .game-app-shell .live-chat-heading h2 {
+    font-size: 15px;
+  }
+  .game-app-shell .live-chat-form {
+    padding: 10px;
+  }
+  .game-app-shell .live-chat-mode button {
+    flex: 1;
+    min-height: 36px;
+    font-size: 10.5px;
+  }
+  .game-app-shell .live-chat-compose input {
+    height: 44px;
+    font-size: 16px;
+  }
+  .game-app-shell .live-chat-compose button {
+    min-width: 72px;
+    min-height: 44px;
+    font-size: 11px;
+  }
+
+  /* Results page */
+  .live-results-page {
+    width: calc(100% - 20px);
+    padding-top: 22px;
+  }
+  .live-results-hero h1 {
+    font-size: clamp(26px, 8vw, 38px);
+    letter-spacing: -1px;
+  }
+  .live-champion-card {
+    flex-wrap: wrap;
+    justify-content: center;
+    text-align: center;
+  }
+  .live-champion-card > strong small {
+    text-align: center;
+  }
+  .live-final-leaderboard,
+  .live-turn-history {
+    padding: 14px;
+  }
+  .live-turn-history-row {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  /* Modals, forms & toast */
+  .modal-backdrop {
+    padding: 12px;
+    align-items: center;
+  }
+  .modal-panel {
+    max-height: 90dvh;
+    padding: 18px 16px;
+    border-radius: 16px;
+  }
+  .modal-heading {
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+  .modal-heading h2 {
+    font-size: 20px;
+  }
+  .field-input,
+  .field-select,
+  .game-app-shell .field-input {
+    font-size: 16px;
+  }
+  .room-code-input {
+    font-size: 20px;
+    letter-spacing: .24em;
+  }
+  .theme-modal-option {
+    padding: 12px;
+    min-height: 54px;
+  }
+  .confirm-actions {
+    flex-direction: column-reverse;
+  }
+  .confirm-actions .btn {
+    width: 100%;
+  }
+  .toast {
+    right: 12px;
+    left: 12px;
+    bottom: calc(14px + env(safe-area-inset-bottom));
+    justify-content: center;
+  }
+}
+
+@media (max-width: 390px) {
+  .category-picker-grid {
+    grid-template-columns: 1fr;
+  }
+  .character-gallery-wrap,
+  .character-gallery-wrap.is-compact {
+    height: 600px;
+  }
+}

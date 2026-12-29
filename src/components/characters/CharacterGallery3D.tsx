@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useMemo, useRef } from 'react';
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useLoader, useThree } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
 import { AnimationMixer, type AnimationClip, type Group, type Object3D } from 'three';
@@ -9,6 +9,17 @@ import { prepareCharacter } from './characterModel';
 type AnimatedFbx = Object3D & { animations?: AnimationClip[] };
 
 const ZOOM = 100; // pixels per world unit
+
+function useIsCompactGallery() {
+  const [isCompact, setIsCompact] = useState(() => (typeof window !== 'undefined' ? window.matchMedia('(max-width: 620px)').matches : false));
+  useEffect(() => {
+    const media = window.matchMedia('(max-width: 620px)');
+    const onChange = (event: MediaQueryListEvent) => setIsCompact(event.matches);
+    media.addEventListener('change', onChange);
+    return () => media.removeEventListener('change', onChange);
+  }, []);
+  return isCompact;
+}
 
 function GalleryModel({ source, position, height, selected }: { source: AnimatedFbx; position: [number, number, number]; height: number; selected: boolean }) {
   const root = useRef<Group | null>(null);
@@ -35,13 +46,16 @@ function GalleryModel({ source, position, height, selected }: { source: Animated
   );
 }
 
-function GalleryScene({ selectedId }: { selectedId: string }) {
+function GalleryScene({ selectedId, isCompact }: { selectedId: string; isCompact: boolean }) {
   const sources = useLoader(FBXLoader, CHARACTERS.map((character) => character.model)) as AnimatedFbx[];
   const size = useThree((state) => state.size);
-  // Each model is fitted into its own cell of the 4 x 2 button grid, below the name label.
+  // Desktop uses a 4 x 2 grid; narrow mobile screens reflow into a 2 x 4 grid with zero horizontal scroll.
+  const cols = isCompact ? 2 : 4;
+  const rows = isCompact ? 4 : 2;
   const width = size.width / ZOOM;
-  const rowHeight = size.height / ZOOM / 2;
-  const height = Math.min(rowHeight - 0.74, (width / 4) * 1.7);
+  const cellWidth = width / cols;
+  const rowHeight = size.height / ZOOM / rows;
+  const height = Math.max(0.55, Math.min(rowHeight - (isCompact ? 0.52 : 0.74), cellWidth * (isCompact ? 1.55 : 1.7)));
   return (
     <>
       <color attach="background" args={['#14192b']} />
@@ -53,7 +67,11 @@ function GalleryScene({ selectedId }: { selectedId: string }) {
         <GalleryModel
           key={character.id}
           source={sources[index]!}
-          position={[((index % 4) + 0.5) * (width / 4) - width / 2, rowHeight - (Math.floor(index / 4) + 1) * rowHeight + 0.12, 0]}
+          position={[
+            ((index % cols) + 0.5) * cellWidth - width / 2,
+            (rows / 2 - Math.floor(index / cols) - 1) * rowHeight + (isCompact ? 0.08 : 0.12),
+            0,
+          ]}
           height={height}
           selected={character.id === selectedId}
         />
@@ -67,14 +85,15 @@ function GalleryLoading() {
 }
 
 export default function CharacterGallery3D({ selectedId, onSelect }: { selectedId: string; onSelect: (characterId: string) => void }) {
+  const isCompact = useIsCompactGallery();
   return (
-    <div className="character-gallery-wrap">
+    <div className={`character-gallery-wrap ${isCompact ? 'is-compact' : ''}`}>
       <div className="character-gallery-scene">
         <Canvas orthographic camera={{ position: [0, 0, 10], zoom: ZOOM, near: 0.1, far: 40 }} dpr={[1, 1.5]} gl={{ antialias: true, alpha: false }}>
-          <Suspense fallback={<GalleryLoading />}><GalleryScene selectedId={selectedId} /></Suspense>
+          <Suspense fallback={<GalleryLoading />}><GalleryScene selectedId={selectedId} isCompact={isCompact} /></Suspense>
         </Canvas>
       </div>
-      <div className="character-gallery-hit-grid" aria-label="Choose a character">
+      <div className={`character-gallery-hit-grid ${isCompact ? 'is-compact' : ''}`} aria-label="Choose a character">
         {CHARACTERS.map((character, index) => (
           <button
             key={character.id}
